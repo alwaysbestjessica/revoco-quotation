@@ -377,7 +377,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
 <!-- ===== 主畫面 ===== -->
 <div id="appView" class="hidden">
   <header>
-    <div class="brand">REVOCO</div>
+    <div class="brand">REVOCO <span style="font-size:10px;font-weight:400;opacity:.6" title="系統版本">v12.2</span></div>
     <nav class="tabs">
       <button class="tab" data-view="dash" data-g="home">總覽</button>
       <button class="tab" data-view="plan" data-g="sales">本週計畫</button>
@@ -902,6 +902,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
       <div><label>Line ID</label><input id="ct_line"></div>
     </div>
     <div class="actions">
+      <button class="btn btn-danger hidden" id="custDelBtn" style="margin-right:auto">刪除客戶</button>
       <button class="btn" data-close>取消</button>
       <button class="btn btn-primary" id="custSaveBtn">儲存</button>
     </div>
@@ -922,6 +923,11 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
       <div><label>開票稅點 %</label><input id="s_taxpoint" type="number" step="0.1"></div>
       <div><label>付款條件</label><input id="s_terms" placeholder="例：30% 訂金、70% 出貨前"></div>
       <div style="grid-column:1/-1"><label>備註</label><textarea id="s_notes"></textarea></div>
+    </div>
+    <div id="supQuotes" class="hidden" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+      <h3 style="margin:0 0 6px;font-size:14px">這家工廠的報價</h3>
+      <div id="supQuoteList" class="small"></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-sm btn-primary" id="supSqUpload">匯入這家工廠的報價截圖</button><button class="btn btn-sm" id="supSqView">到工廠報價庫看全部</button></div>
     </div>
     <div class="actions">
       <button class="btn" data-close>取消</button>
@@ -1217,6 +1223,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
       <p class="small muted" style="margin-top:0">一次選同一個商品的所有報價截圖（LINE、微信、阿里巴巴／1688 都可以，可以多選）。</p>
       <div class="grid g2">
         <div><label>商品名稱（可空白，讓 ChatGPT 判斷）</label><input id="squ_hint" placeholder="例：玻璃杯 350ml"></div>
+        <div><label>工廠（可空白；整批都是同一家才填）</label><input id="squ_supplier" list="supplierOptions" placeholder="例：永盛陶瓷"></div>
         <div><label>截圖來源</label><select id="squ_src"><option>LINE</option><option>微信</option><option>阿里巴巴／1688</option><option>Email</option><option>混合</option><option>其他</option></select></div>
       </div>
       <input type="file" id="squ_files" accept="image/*" multiple style="margin-top:10px">
@@ -1384,6 +1391,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
   </div>
 </div>
 <datalist id="peopleOptions"></datalist>
+<datalist id="supplierOptions"></datalist>
 
 <!-- 名片辨識結果（人脈檔案） -->
 <div class="modal-bg hidden" id="ocrModal">
@@ -1570,6 +1578,7 @@ async function loadMasters(){
     run(sb.from('deals').select('*').order('created_at', { ascending:false })),
   ]);
   $('customerOptions').innerHTML = customers.map(c => `<option value="${esc(c.name)}">`).join('');
+  $('supplierOptions').innerHTML = suppliers.map(x => `<option value="${esc(x.name)}">`).join('');
 }
 const custById = id => customers.find(c => c.id === id);
 const custByName = name => customers.find(c => c.name === name.trim());
@@ -2174,6 +2183,7 @@ function openCustomer(id, cb){
   $('ct_email').value = ct.email || ''; $('ct_line').value = ct.line_id || '';
   $('custModal').dataset.contactId = ct.id || '';
   $('custCat').innerHTML = id ? catBadge(custCat(c)) : '';
+  $('custDelBtn').classList.toggle('hidden', !id);
   $('custHistory').innerHTML = '';
   $('custModal').classList.remove('hidden');
   if (id) loadCustHistory(c); else $('c_name').focus();
@@ -2196,6 +2206,21 @@ $('custSaveBtn').onclick = async () => {
   } catch (e) { toast('⚠️ 儲存失敗：' + e.message); }
 };
 
+$('custDelBtn').onclick = async () => {
+  const c = custEditing; if (!c) return;
+  try {
+    const cnt = async (t) => (await run(sb.from(t).select('id').eq('customer_id', c.id))).length;
+    const [nq, nd, np, na] = await Promise.all([cnt('quotes'), cnt('deals'), cnt('projects'), cnt('activities')]);
+    const nk = contacts.filter(k => k.customer_id === c.id).length;
+    if (nq || nd) { alertBox(`「${c.name}」還有 ${nq} 張報價、${nd} 個商機，為了保留成交與報價紀錄，不能刪除。\n\n不再往來的話，建議把「狀態」改成「沉睡」，列表和提醒就不會再打擾你。`); return; }
+    const msg = `確定要刪除「${c.name}」嗎？刪了就找不回來（建議先到總覽做一次備份）。\n\n・聯絡紀錄 ${na} 筆會一起刪除\n・窗口 ${nk} 位會留在人脈，只是不再屬於這家公司${np ? `\n・專案 ${np} 個會保留，只是不再連結這個客戶` : ''}`;
+    if (!confirm(msg)) return;
+    await run(sb.from('customers').delete().eq('id', c.id));
+    await loadMasters(); $('custModal').classList.add('hidden'); toast(`已刪除客戶「${c.name}」`); renderCustomers();
+  } catch (e) { toast('⚠️ 刪除失敗：' + e.message); }
+};
+function alertBox(t){ try { alert(t); } catch { toast(t.split('\n')[0]); } }
+
 // ================= 工廠 =================
 $('sSearch').addEventListener('input', renderSuppliers);
 function renderSuppliers(){
@@ -2206,6 +2231,10 @@ function renderSuppliers(){
       <div class="muted small">${esc(s.wechat ? '微信 ' + s.wechat : '')}</div><div class="muted small">${s.tax_point_pct != null ? '稅點 ' + s.tax_point_pct + '%' : ''}</div></div>`).join('')
     : '<div class="empty">還沒有工廠。</div>';
   $('supplierList').querySelectorAll('.row').forEach(el => el.onclick = () => openSupplier(el.dataset.id));
+  run(sb.from('supplier_quotes').select('supplier_id,archived')).then(rows => {
+    $('supplierList').querySelectorAll('.row').forEach(el => { const n = rows.filter(r => r.supplier_id === el.dataset.id && !r.archived).length;
+      if (n) el.querySelector('.cust').insertAdjacentHTML('beforeend', ` <span class="small muted">・報價 ${n} 筆</span>`); });
+  }).catch(() => {});
 }
 let supEditing = null, supCallback = null;
 function openSupplier(id, cb){
@@ -2216,7 +2245,19 @@ function openSupplier(id, cb){
   $('s_contact').value = s.contact_name || ''; $('s_wechat').value = s.wechat || '';
   $('s_taxpoint').value = s.tax_point_pct ?? ''; $('s_terms').value = s.payment_terms || ''; $('s_notes').value = s.notes || '';
   $('supModal').classList.remove('hidden'); $('s_name').focus();
+  $('supQuotes').classList.toggle('hidden', !id);
+  if (id) loadSupQuotes(supEditing);
 }
+async function loadSupQuotes(sup){
+  $('supQuoteList').innerHTML = '<span class="muted">載入中…</span>';
+  try {
+    const rows = (await run(sb.from('supplier_quotes').select('*').eq('supplier_id', sup.id))).filter(q => !q.archived).sort((a, b) => String(b.quote_date || '').localeCompare(String(a.quote_date || '')));
+    $('supQuoteList').innerHTML = rows.length ? rows.slice(0, 8).map(q => `<div class="hl"><span><b>${esc(q.product_name || '')}</b>${q.spec || q.material ? `<span class="muted">・${esc([q.spec, q.material].filter(Boolean).join('・'))}</span>` : ''}</span><span class="muted" style="white-space:nowrap">${esc(q.quote_date || '')}</span></div>`).join('') + (rows.length > 8 ? `<div class="muted">還有 ${rows.length - 8} 筆</div>` : '')
+      : '<span class="muted">還沒有這家工廠的報價。按下面「匯入這家工廠的報價截圖」開始。</span>';
+  } catch (e) { $('supQuoteList').innerHTML = '<span class="muted">需要先執行 13 SQL（工廠報價庫）</span>'; }
+}
+$('supSqView').onclick = async () => { const s = supEditing; $('supModal').classList.add('hidden'); await switchView('sq'); $('sqSearch').value = s.name; $('sqByProduct').click(); };
+$('supSqUpload').onclick = async () => { const s = supEditing; $('supModal').classList.add('hidden'); await switchView('sq'); $('sqUploadBtn').click(); $('squ_supplier').value = s.name; };
 $('newSupBtn').onclick = () => openSupplier(null);
 $('supSaveBtn').onclick = async () => {
   const name = $('s_name').value.trim(); if (!name) { toast('請填工廠名稱'); return; }
@@ -4054,7 +4095,7 @@ function renderSQList(){
 }
 
 // ---------- 上傳截圖 ----------
-$('sqUploadBtn').onclick = () => { $('squ_step1').classList.remove('hidden'); $('squ_step2').classList.add('hidden'); $('squ_files').value = ''; $('squ_thumbs').innerHTML = ''; $('squ_hint').value = ''; $('sqUpModal').classList.remove('hidden'); };
+$('sqUploadBtn').onclick = () => { $('squ_step1').classList.remove('hidden'); $('squ_step2').classList.add('hidden'); $('squ_files').value = ''; $('squ_thumbs').innerHTML = ''; $('squ_hint').value = ''; $('squ_supplier').value = ''; $('sqUpModal').classList.remove('hidden'); };
 $('squ_files').addEventListener('change', () => {
   const fs = [...$('squ_files').files];
   $('squ_thumbs').innerHTML = fs.map((f, i) => `<div style="text-align:center"><img src="${URL.createObjectURL(f)}" alt=""><div class="small muted">圖 ${i + 1}</div></div>`).join('');
@@ -4087,14 +4128,14 @@ $('squ_upload').onclick = async () => {
   try {
     const batch = crypto.randomUUID ? crypto.randomUUID() : ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c => (c ^ Math.random() * 16 >> c / 4).toString(16));
     const paths = await uploadImages(fs, `${today().slice(0, 7)}/${batch}`);
-    await run(sb.from('sq_uploads').insert(paths.map((path, i) => ({ batch_id:batch, seq:i + 1, path, product_hint:$('squ_hint').value.trim() || null, source_channel:$('squ_src').value }))).select());
+    await run(sb.from('sq_uploads').insert(paths.map((path, i) => ({ batch_id:batch, seq:i + 1, path, product_hint:[$('squ_hint').value.trim(), $('squ_supplier').value.trim() ? `工廠：${$('squ_supplier').value.trim()}（這批截圖都是這家工廠）` : ''].filter(Boolean).join(' ／ ') || null, source_channel:$('squ_src').value }))).select());
     sqUploads = await run(sb.from('sq_uploads').select('*').order('created_at', { ascending:false }));
     await openSQPrompt(batch);
   } catch (e) { toast('⚠️ 上傳失敗：' + e.message + '（如果剛更新系統，請先執行 13 SQL）'); }
   finally { $('squ_upload').disabled = false; $('squ_upload').textContent = '上傳並產生 ChatGPT 指令'; }
 };
 function sqPromptText(b){
-  return `請讀取我附上的 ${b.n} 張截圖（依序是圖 1～圖 ${b.n}，來源：${b.src || '不明'}），把裡面的工廠報價整理成資料。${b.hint ? `\n商品：${b.hint}` : ''}
+  return `請讀取我附上的 ${b.n} 張截圖（依序是圖 1～圖 ${b.n}，來源：${b.src || '不明'}），把裡面的工廠報價整理成資料。${b.hint ? `\n補充：${b.hint}` : ''}
 
 規則：
 1. 每一家工廠的每一個商品規格寫成一筆。同一家工廠不同規格要分開。
