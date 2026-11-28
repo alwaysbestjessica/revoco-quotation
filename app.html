@@ -292,6 +292,15 @@ table.cmp tr.click{cursor:pointer}table.cmp tr.click:hover td{background:var(--m
 .dupbox{background:#FFF6E5;border:1px solid #F0D49B;border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px}
 .dupbox .d{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed #F0D49B}
 .later{opacity:.55;cursor:not-allowed}
+.fu{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line);cursor:pointer}
+.fu:hover{background:var(--mint-light)}
+.fu .k{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;margin-right:6px;white-space:nowrap}
+.fu-quote{background:#FDE9DC;color:#9A4A12}.fu-payment{background:#F6EFD9;color:#8A6D1E}.fu-delivery{background:#E3ECE5;color:#3E6B4C}.fu-sample{background:#E6EFF8;color:#3B5B95}.fu-lost{background:#EEEDE8;color:#666}
+.fusch{display:grid;grid-template-columns:70px 1fr auto;gap:4px 10px;font-size:14px;align-items:center}
+.fusch .d{color:var(--quiet);font-size:13px}.fusch .now{font-weight:700}.fusch .past{color:var(--quiet);text-decoration:line-through}
+.fst{font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;white-space:nowrap;background:#EEEDE8;color:#666}
+.fst-待跟進{background:#FDE9DC;color:#9A4A12}.fst-已跟進,.fst-完成{background:#E3ECE5;color:#3E6B4C}.fst-延後{background:#E6EFF8;color:#3B5B95}
+.paytbl{width:100%;border-collapse:collapse;font-size:14px}.paytbl td,.paytbl th{padding:6px;border-bottom:1px solid var(--line);text-align:left}.paytbl th{font-size:12px;color:var(--quiet)}
 .ocrbox{background:#F4F7F5;border:1px solid #CFDDD3;border-radius:10px;padding:10px 12px;margin-top:10px}
 .ocrrow{display:grid;grid-template-columns:26px 70px 1fr;gap:6px;align-items:center;margin:4px 0;font-size:14px}
 .ocrrow input[type=text]{min-height:34px;padding:4px 8px}
@@ -396,7 +405,13 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
         <div class="card"><h3>商機（進行中）</h3><div class="funnel" id="dFunnel"></div></div>
         <div class="card"><h3>進行中的專案</h3><div id="dProjects"></div></div>
       </div>
-      <div class="card"><h3>送出超過 7 天還沒回覆的報價</h3><div id="dQuotes"></div></div>
+      <div class="card" id="fuCard"><h3>跟進中心　<span class="small muted" id="fuCount"></span></h3>
+        <div class="chips" id="fuChips"></div>
+        <div id="fuList"></div>
+        <details style="margin-top:10px"><summary class="small muted" style="cursor:pointer" id="fuSoonSum">接下來 7 天</summary><div id="fuSoon" class="hist"></div></details>
+        <details style="margin-top:6px"><summary class="small muted" style="cursor:pointer" id="fuAllSum">全部排程</summary><div id="fuAll" class="hist"></div></details>
+        <details style="margin-top:6px"><summary class="small muted" style="cursor:pointer">調整提醒天數</summary><div id="fuRules"></div></details>
+      </div>
       <p class="small muted" id="dBackup"></p>
     </section>
 
@@ -543,6 +558,22 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
         </div>
         <button class="btn btn-sm" id="addTaskBtn" style="margin-top:10px">＋ 加一個細項</button>
         <p class="small muted" style="margin:8px 0 0">改了就自動存。打勾＝完成；狀態選「等客戶」「等工廠」可以看出卡在誰身上。</p>
+      </div>
+      <div class="card"><h3>跟進排程</h3><div id="jFu"></div></div>
+      <div class="card">
+        <h3>收付款</h3>
+        <div id="jPays"></div>
+        <div class="grid g4" style="margin-top:10px">
+          <div><label>收／付</label><select id="jp_dir"><option>收客戶</option><option>付工廠</option></select></div>
+          <div><label>項目</label><select id="jp_item"><option>訂金</option><option>尾款</option><option>打樣費</option><option>運費</option><option>關稅</option><option>其他</option></select></div>
+          <div><label>金額</label><input id="jp_amount" type="number"></div>
+          <div><label>幣別</label><select id="jp_cur"><option>TWD</option><option>CNY</option></select></div>
+          <div><label>到期日</label><input id="jp_due" type="date"></div>
+          <div style="grid-column:span 2"><label>備註</label><input id="jp_note" placeholder="例：發票開立後 30 天"></div>
+          <div><label>&nbsp;</label><button class="btn btn-sm btn-primary" id="jp_add">＋ 加一筆</button></div>
+        </div>
+        <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn btn-sm" id="jp_fromQuote">依報價產生：訂金＋尾款</button><span class="small muted">訂金</span><input id="jp_pct" type="number" value="50" style="width:70px;min-height:34px">%<span class="small muted" id="jp_hint"></span></div>
+        <p class="small muted" style="margin:6px 0 0">有到期日的款項會進「跟進中心」：收客戶的款到期前 3 天、到期當天、逾期 7／14／30 天提醒；付工廠的款到期前 2 天、到期當天提醒。</p>
       </div>
       <div class="card">
         <h3>聯絡事項</h3>
@@ -706,6 +737,8 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
         </div>
       </div>
 
+      <div class="card" id="qFuCard"><h3>跟進排程</h3><div id="qFu"></div></div>
+
       <div class="card">
         <h3>客戶</h3>
         <div class="grid g3">
@@ -829,6 +862,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
         <div><div class="k">應收總額（含稅）</div><div class="v" id="k_grand">0</div></div>
         <div><div class="k">銷項營業稅</div><div class="v" id="k_tax">0</div></div>
       </div>
+      <div class="card"><h3>未收／未付款項　<span class="small muted" id="lPaysSum"></span></h3><div id="lPays"></div></div>
       <div class="card"><h3>依客戶</h3><div class="items-wrap"><table class="ltable" id="lByCust"></table></div></div>
       <div class="card"><h3>依月份</h3><div class="items-wrap"><table class="ltable" id="lByMonth"></table></div></div>
       <div class="card"><h3>成交明細</h3><div class="items-wrap"><table class="ltable" id="lDetail"></table></div></div>
@@ -1001,6 +1035,15 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
       <h3 style="margin:18px 0 8px;font-size:14px">報價</h3>
       <div id="dQuoteList" class="small"></div>
       <button class="btn btn-sm" id="dNewQuote" style="margin-top:6px">＋ 從這個商機開報價</button>
+      <h3 style="margin:18px 0 8px;font-size:14px">樣品</h3>
+      <div id="dSamples" class="small"></div>
+      <div class="grid g3" style="margin-top:6px">
+        <div><label>寄了什麼</label><input id="ds_item" placeholder="例：再生陶瓷杯 2 款"></div>
+        <div><label>寄出日</label><input id="ds_sent" type="date"></div>
+        <div><label>寄給誰</label><input id="ds_to" placeholder="例：行銷部 Amy"></div>
+      </div>
+      <button class="btn btn-sm" id="ds_add" style="margin-top:6px">＋ 記錄寄出樣品</button>
+      <p class="small muted" style="margin:4px 0 0">寄出後第 3、7、14 天會在跟進中心提醒你問回饋；客戶確認或要修改就不再提醒。</p>
       <h3 style="margin:18px 0 8px;font-size:14px">聯絡紀錄</h3>
       <div class="grid g3">
         <div><label>日期</label><input id="dl_date" type="date"></div>
@@ -1352,6 +1395,28 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
   </div>
 </div>
 
+<!-- 跟進中心：單筆跟進 -->
+<div class="modal-bg hidden" id="fuModal">
+  <div class="modal">
+    <h3 id="fuTitle">跟進</h3>
+    <div id="fuInfo" class="small"></div>
+    <div class="msg" id="fuLine" style="background:#F7F6F2;border-radius:8px;padding:8px 10px;font-size:14px;white-space:pre-wrap;margin-top:8px"></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-sm" id="fuCopyLine">複製 LINE</button><button class="btn btn-sm" id="fuCopyMail">複製 Email</button></div>
+    <div class="grid g2" style="margin-top:12px">
+      <div><label>方式</label><select id="fu_channel"><option>Line</option><option>Email</option><option>電話</option><option>見面</option><option>微信</option><option>其他</option></select></div>
+      <div><label>對方回應</label><select id="fu_outcome"><option value="">還不知道</option><option>有回應</option><option>已讀未回</option><option>沒回應</option></select></div>
+      <div style="grid-column:1/-1"><label>做了什麼／對方怎麼說</label><textarea id="fu_note"></textarea></div>
+    </div>
+    <div id="fuExtra" style="margin-top:8px"></div>
+    <div class="actions" style="flex-wrap:wrap">
+      <select id="fu_snooze" style="width:auto;margin-right:auto"><option value="3">延後 3 天</option><option value="7" selected>延後 1 週</option><option value="14">延後 2 週</option></select>
+      <button class="btn" id="fuSnoozeBtn">延後</button>
+      <button class="btn" data-close>關閉</button>
+      <button class="btn btn-primary" id="fuDoneBtn">✓ 已跟進</button>
+    </div>
+  </div>
+</div>
+
 <!-- 人脈圈管理 -->
 <div class="modal-bg hidden" id="circleModal">
   <div class="modal">
@@ -1611,6 +1676,7 @@ const F = { company_entity:'f_company', quote_no:'f_qno', issued_at:'f_issued', 
   sales_tax_pct:'f_salestax', payment_terms:'f_terms', remark:'f_remark', cost_currency:'f_costcur' };
 
 function fillEditor(){
+  setTimeout(() => renderQuoteFU(), 0);
   for (const [k, id] of Object.entries(F)) $(id).value = current[k] ?? '';
   if (!current.cost_currency) $('f_costcur').value = 'CNY';
   if ($('f_costcur').value === 'CNY' && !num($('f_rate').value)) $('f_rate').value = DEFAULTS.rate;   // 匯率空白會讓成本變 0
@@ -1850,6 +1916,9 @@ $('saveBtn').onclick = () => saveQuote(false);
 $('backBtn').onclick = () => switchView('list');
 $('f_status').addEventListener('change', async () => {
   if ($('f_status').value === '接受' && await saveQuote(true)) toast('✅ 已改成「接受」，並自動建立專案');
+  if ($('f_status').value === '已送出' && await saveQuote(true)) toast(`✅ 已送出：第 ${(fuRules.quote || []).join('、')} 天和有效期前，跟進中心會提醒你追`);
+  if (['草稿','拒絕'].includes($('f_status').value)) await saveQuote(true);
+  renderQuoteFU();
 });
 
 $('copyBtn').onclick = async () => {
@@ -2667,6 +2736,8 @@ async function renderDash(){
     (await run(sb.from('ai_insights').select('*'))).filter(r => !r.archived && ['待執行','進行中'].includes(r.status) && r.due_date && r.due_date <= today())
       .forEach(r => todo.push({ tag:'AI', text:(custById(r.customer_id)?.name ? custById(r.customer_id).name + '：' : '') + (r.next_action || r.title), due:r.due_date, go:async () => { await switchView('ai'); openAIInsight(r.id); } }));
   } catch {}
+  const fu = await loadFollowUps(qm); renderFUCard(fu);
+  (fu.due || []).forEach(it => todo.push({ tag:'跟進', text:`${FU_KIND[it.kind]}：${it.title}（${it.label}）`, due:it.due, go:() => openFU(it) }));
   todo.sort((a, b) => a.due.localeCompare(b.due));
   const dueTxt = d => { const n = daysFromToday(d); return n < 0 ? `<span class="overdue">過期 ${-n} 天</span>` : n === 0 ? '<span class="muted">今天</span>' : `<span class="muted">${n} 天後</span>`; };
   const planLine = plan && plan.total ? `<div class="item" data-plan><span><span class="tag">計畫</span>本週計畫：已完成 ${plan.done_count} / ${plan.total}</span><span class="muted">${Math.round(plan.done_count / plan.total * 100)}%</span></div>` : '';
@@ -2694,13 +2765,6 @@ async function renderDash(){
       <div class="small muted">${st.done}/${st.total}${st.next ? '・下一步：' + esc(st.next.title) : ''}</div></div>`).join('')
     : '<div class="muted small">目前沒有進行中的專案</div>';
   $('dProjects').querySelectorAll('[data-p]').forEach(el => el.onclick = () => openProject(el.dataset.p));
-
-  // 報價沒回覆
-  const cut = addDays(today(), -7);
-  const waiting = qm.filter(q => q.status === '已送出' && q.issued_at && q.issued_at <= cut).sort((a, b) => a.issued_at.localeCompare(b.issued_at));
-  $('dQuotes').innerHTML = waiting.length ? waiting.map(q => `<div class="today item" data-q="${q.id}" style="border:none;padding:6px 0;margin:0;border-bottom:1px dashed var(--line)"><span><b>${esc(custById(q.customer_id)?.name || '')}</b>　${esc(q.quote_no)}　NT$ ${fmt(q.grand_total_twd)}</span><span class="overdue">${-daysFromToday(q.issued_at)} 天</span></div>`).join('')
-    : '<div class="muted small">沒有 👍</div>';
-  $('dQuotes').querySelectorAll('[data-q]').forEach(el => el.onclick = () => openQuote(el.dataset.q));
 
   // 備份
   const last = setting?.value?.at;
@@ -2790,7 +2854,8 @@ function openDeal(id, preset = {}){
   $('dealExtra').classList.toggle('hidden', !id); $('dDelBtn').classList.toggle('hidden', !id);
   $('dl_date').value = today(); $('dl_summary').value = '';
   $('dealModal').classList.remove('hidden');
-  if (id) { loadDealQuotes(id); loadDealTimeline(id); } else $('d_title').focus();
+  $('ds_sent').value = today(); $('ds_item').value = ''; $('ds_to').value = '';
+  if (id) { loadDealQuotes(id); loadDealTimeline(id); loadDealSamples(id); } else $('d_title').focus();
 }
 $('dNewBtn').onclick = () => openDeal(null);
 $('d_stage').addEventListener('change', () => $('d_lostWrap').classList.toggle('hidden', $('d_stage').value !== '流失'));
@@ -2915,7 +2980,7 @@ async function openProject(id){
   $('jOpenQuote').classList.toggle('hidden', !p.quote_id); $('jOpenDeal').classList.toggle('hidden', !p.deal_id);
   $('jl_date').value = today(); $('jl_summary').value = ''; $('jl_next').value = ''; $('jl_nextdate').value = '';
   $('jState').className = 'save-state'; $('jState').textContent = '改了就自動存';
-  renderTasks(); loadProjTimeline(); loadProjPlaybook();
+  renderTasks(); loadProjTimeline(); loadProjPlaybook(); loadProjPays(); renderProjFU();
   await switchView('proj');
 }
 async function loadProjPlaybook(){
@@ -2931,7 +2996,8 @@ async function loadProjPlaybook(){
   } catch { box.innerHTML = '<div class="muted small">（需要先執行 12 SQL）</div>'; }
 }
 async function saveProjField(patch){
-  try { await run(sb.from('projects').update(patch).eq('id', projEditing.id)); Object.assign(projEditing, patch);
+  try { const row = await run(sb.from('projects').update(patch).eq('id', projEditing.id).select().single()); Object.assign(projEditing, patch, row ? { delivered_at: row.delivered_at } : {});
+    if ('stage' in patch || 'client_due' in patch) renderProjFU();
     $('jState').className = 'save-state'; $('jState').textContent = '✓ 已儲存 ' + hhmm(); }
   catch (e) { $('jState').className = 'save-state err'; $('jState').textContent = '⚠️ 儲存失敗：' + e.message; }
 }
@@ -3019,7 +3085,7 @@ $('jlAddBtn').onclick = async () => {
 // ================= 備份與還原 =================
 const BACKUP_TABLES = [['customers','客戶'],['suppliers','工廠'],['contacts','窗口'],['products','產品'],['deals','商機'],['quotes','報價'],
   ['quote_items','報價品項'],['quote_fees','報價費用'],['projects','專案'],['project_tasks','專案細項'],['activities','聯絡紀錄'],
-  ['samples','樣品'],['payments','收付款'],['files','檔案'],['weekly_plans','每週計畫'],['app_settings','設定'],['ai_insights','AI分析'],['playbook_docs','Playbook文件'],['playbook_versions','Playbook版本'],['playbook_links','Playbook連結'],['supplier_quotes','工廠報價'],['sq_uploads','報價截圖紀錄'],['people_circles','人脈圈'],['people_weekly_plans','每週人脈清單']];
+  ['samples','樣品'],['payments','收付款'],['files','檔案'],['weekly_plans','每週計畫'],['app_settings','設定'],['ai_insights','AI分析'],['playbook_docs','Playbook文件'],['playbook_versions','Playbook版本'],['playbook_links','Playbook連結'],['supplier_quotes','工廠報價'],['sq_uploads','報價截圖紀錄'],['people_circles','人脈圈'],['people_weekly_plans','每週人脈清單'],['follow_ups','跟進紀錄']];
 const PKEY = { weekly_plans:'week_start', app_settings:'key', people_weekly_plans:'week_start' };
 let pendingBackup = null;
 async function fetchAll(t){
@@ -5184,6 +5250,340 @@ $('ocrApply').onclick = async () => {
   catch (e) { toast('⚠️ ' + e.message); }
 };
 
+// ================= 跟進中心：報價、收款、交貨後回訪、樣品、流失商機 =================
+const FU_DEFAULT = { quote:[2,5,10,20], quote_expiry_before:3, receive:[-3,0,7,14,30], pay:[-2,0], delivery:[7,300], sample:[3,7,14], lost:[90,180] };
+const FU_KIND = { quote:'報價', payment:'款項', delivery:'交貨回訪', sample:'樣品', lost:'再喚醒' };
+let fuAllThreads = [], fuLoadedAt = 0;
+let fuRules = { ...FU_DEFAULT }, fuItems = [], fuSoonItems = [], fuFilter = '', fuCur = null, fuData = null;
+const fuNum = v => Number(v) || 0;
+async function loadFollowUps(qm){
+  const D = { qm: qm || [], quotes: [], logs: [], pays: [], samples: [], projs: [] };
+  try {
+    const s = (await run(sb.from('app_settings').select('*').eq('key', 'followup_rules')))[0]; fuRules = { ...FU_DEFAULT, ...(s?.value || {}) };
+    [D.quotes, D.logs, D.pays, D.samples, D.projs] = await Promise.all([
+      run(sb.from('quotes').select('*')), run(sb.from('follow_ups').select('*')), run(sb.from('payments').select('*')),
+      run(sb.from('samples').select('*')), run(sb.from('projects').select('*'))]);
+    if (!D.qm.length) D.qm = await run(sb.from('quote_margin').select('*'));
+  } catch (e) { fuData = null; return { due: [], soon: [], err: '需要先執行 16 SQL（跟進中心）' }; }
+  fuData = D;
+  const threads = [];   // 每一條要追的事：{kind, ref, steps:[{step, date, label}], ...}
+  const td = today();
+  // 報價：送出後第 2/5/10/20 天、有效期前 N 天、過期後
+  for (const q of D.quotes.filter(q => q.status === '已送出')) {
+    const base = q.sent_at || q.issued_at; if (!base) continue;
+    const m = D.qm.find(x => x.id === q.id) || {};
+    const steps = (fuRules.quote || []).map(n => ({ step: 'd' + n, date: addDays(base, n), label: `送出後第 ${n} 天` }));
+    if (q.valid_until) { steps.push({ step: 'exp', date: addDays(q.valid_until, -fuNum(fuRules.quote_expiry_before)), label: '報價快到期' }); steps.push({ step: 'expired', date: addDays(q.valid_until, 1), label: '報價已過期' }); }
+    threads.push({ kind: 'quote', ref: q.id, obj: q, steps, customer_id: q.customer_id, contact_id: q.contact_id, deal_id: q.deal_id,
+      title: `${custById(q.customer_id)?.name || ''}　${q.quote_no}`, amount: fuNum(m.grand_total_twd), base });
+  }
+  // 款項：收客戶／付工廠，未付且有到期日
+  for (const p of D.pays.filter(p => p.status !== '已付' && p.due_date)) {
+    const pr = D.projs.find(x => x.id === p.project_id); const rec = p.direction === '收客戶';
+    const steps = (rec ? fuRules.receive : fuRules.pay).map(n => ({ step: 'd' + n, date: addDays(p.due_date, n), label: n < 0 ? `到期前 ${-n} 天` : n === 0 ? `到期日 ${p.due_date.slice(5)}` : `逾期 ${n} 天` }));
+    threads.push({ kind: 'payment', ref: p.id, obj: p, steps, customer_id: pr?.customer_id, project_id: p.project_id, deal_id: pr?.deal_id,
+      title: `${rec ? '收' : '付'}${p.item || '款'}　${pr?.name || ''}`, amount: fuNum(p.amount), rec, proj: pr });
+  }
+  // 交貨後：第 7 天回訪＋案例素材、約 10 個月後提醒明年同場合
+  for (const pr of D.projs.filter(p => p.delivered_at)) {
+    const steps = (fuRules.delivery || []).map((n, i) => ({ step: 'd' + n, date: addDays(pr.delivered_at, n), label: i === 0 ? `交貨後第 ${n} 天回訪` : '明年同場合提醒' }));
+    threads.push({ kind: 'delivery', ref: pr.id, obj: pr, steps, customer_id: pr.customer_id, project_id: pr.id, deal_id: pr.deal_id, title: pr.name });
+  }
+  // 樣品：寄出後第 3/7/14 天
+  for (const sm of D.samples.filter(x => x.status === '已寄出' && x.sent_at)) {
+    const d = deals.find(x => x.id === sm.deal_id);
+    const steps = (fuRules.sample || []).map(n => ({ step: 'd' + n, date: addDays(sm.sent_at, n), label: `寄出後第 ${n} 天` }));
+    threads.push({ kind: 'sample', ref: sm.id, obj: sm, steps, customer_id: sm.customer_id || d?.customer_id, contact_id: d?.contact_id, deal_id: sm.deal_id, title: `${sm.item || '樣品'}　${d?.title || ''}` });
+  }
+  // 流失商機：3、6 個月後再喚醒
+  for (const d of deals.filter(x => x.stage === '流失' && (x.lost_at || x.updated_at))) {
+    const base = d.lost_at || String(d.updated_at).slice(0, 10);
+    const steps = (fuRules.lost || []).map(n => ({ step: 'd' + n, date: addDays(base, n), label: `流失後 ${Math.round(n / 30)} 個月` }));
+    threads.push({ kind: 'lost', ref: d.id, obj: d, steps, customer_id: d.customer_id, contact_id: d.contact_id, deal_id: d.id, title: d.title });
+  }
+  const due = [], soon = [];
+  fuAllThreads = threads.map(t => ({ ...t, logs: D.logs.filter(l => l.kind === t.kind && l.ref_id === t.ref) }));
+  fuLoadedAt = Date.now();
+  for (const t of threads) {
+    const logs = D.logs.filter(l => l.kind === t.kind && l.ref_id === t.ref);
+    if (logs.some(l => l.action === '停止')) continue;
+    const handled = st => logs.some(l => l.step === st && ['已跟進','完成'].includes(l.action));
+    const steps = t.steps.slice().sort((a, b) => a.date.localeCompare(b.date));
+    const past = steps.filter(s => s.date <= td), latest = past[past.length - 1];
+    if (latest && !handled(latest.step)) {
+      // 延後：延後到的那天之前先不出現
+      const sn = logs.filter(l => l.action === '延後' && l.step === latest.step && l.snooze_until).sort((a, b) => b.snooze_until.localeCompare(a.snooze_until))[0];
+      if (sn && sn.snooze_until > td) { soon.push({ ...t, ...latest, due: sn.snooze_until, snoozed: true }); continue; }
+      due.push({ ...t, ...latest, due: sn ? sn.snooze_until : latest.date, skipped: past.length - 1 - past.filter(s => handled(s.step)).length });
+    }
+    const nx = steps.find(s => s.date > td && !handled(s.step));
+    if (nx && nx.date <= addDays(td, 7)) soon.push({ ...t, ...nx, due: nx.date });
+  }
+  due.sort((a, b) => a.due.localeCompare(b.due)); soon.sort((a, b) => a.due.localeCompare(b.due));
+  return { due, soon };
+}
+// ---- 訊息草稿 ----
+function fuDraft(it){
+  const c = custById(it.customer_id), k = contacts.find(x => x.id === it.contact_id), who = k?.name || c?.name || '您';
+  const q = it.kind === 'quote' ? it.obj : null, d = deals.find(x => x.id === it.deal_id);
+  const occ = d?.occasion ? `${d.occasion}` : '這次的專案';
+  const T = {
+    quote: {
+      d2: `${who}您好，上次寄的 ${q?.quote_no} 報價不知道有沒有收到？如果有哪裡看不清楚，或想先看實品照片，跟我說一聲，我馬上補給您🙂`,
+      d5: `${who}，想跟您確認一下${occ}的報價，數量、預算或規格有沒有需要調整的地方？如果預算有範圍，我也可以幫您搭配替代方案。`,
+      d10: `${who}，跟您更新一下時程：${d?.needed_by ? `要在 ${d.needed_by} 前到貨，` : ''}工廠排程大約需要 [ ] 週，如果這週能確認，交期會比較從容。有任何問題都可以先討論～`,
+      d20: `${who}，不好意思再打擾，想確認${occ}目前是還在評估、時間往後延，還是這次先不進行？都沒關係，我好安排後續，也方便之後有需要時再幫您。`,
+      exp: `${who}，提醒您 ${q?.quote_no} 報價有效期到 ${q?.valid_until}。如果還在評估，我可以幫您延長報價，或依最新需求調整。`,
+      expired: `${who}，${q?.quote_no} 的報價已經過期了。如果之後還有需要，跟我說數量和時間，我再幫您重新確認工廠價格與交期。`
+    },
+    payment: it.rec ? {
+      pre: `${who}您好，提醒一下${it.obj?.item || '款項'} NT$ ${fmt(it.amount)} 將在 ${it.obj?.due_date} 到期，帳戶資訊如前次提供。謝謝您～`,
+      due: `${who}您好，${it.obj?.item || '款項'} NT$ ${fmt(it.amount)} 的到期日是 ${it.obj?.due_date}，再麻煩您安排，若已付款請忽略這則訊息，謝謝！`,
+      od: `${who}您好，想跟您確認${it.obj?.item || '款項'} NT$ ${fmt(it.amount)}（原到期日 ${it.obj?.due_date}）的付款進度，是否需要我重新提供發票或帳戶資料？謝謝您。`
+    } : { pre: `（付工廠）${it.title}：${it.obj?.currency || ''} ${fmt(it.amount)} 將在 ${it.obj?.due_date} 到期，記得安排付款。`, due: `（付工廠）${it.title}：到期日 ${it.obj?.due_date}，記得付款並請工廠確認收款。` },
+    delivery: {
+      first: `${who}您好，${it.title}收到一週了，想了解大家拿到的反應如何？如果方便，也想請您分享一兩張活動現場照片，或一句使用心得，讓我們做得更好🙏`,
+      rebuy: `${who}您好，去年${occ}是我們一起完成的，算一算今年的時間又快到了。今年如果有規劃，我可以先整理幾個新的方向給您參考～`
+    },
+    sample: `${who}，上次寄的${it.obj?.item || '樣品'}收到了嗎？想聽聽您和團隊的看法：材質、顏色、尺寸有沒有要調整的地方？`,
+    lost: `${who}您好，好久不見！之前${d?.title || '的專案'}${d?.lost_reason ? `（當時${d.lost_reason}）` : ''}沒能合作，最近我們多了一些新的做法和案例，想說跟您打聲招呼，有需要隨時找我🙂`
+  };
+  let line;
+  if (it.kind === 'quote') line = T.quote[it.step] || T.quote.d5;
+  else if (it.kind === 'payment') { const n = Number(String(it.step).slice(1)); line = n < 0 ? T.payment.pre : n === 0 ? T.payment.due : (T.payment.od || T.payment.due); }
+  else if (it.kind === 'delivery') line = it.step === 'd' + (fuRules.delivery || [7])[0] ? T.delivery.first : T.delivery.rebuy;
+  else line = T[it.kind];
+  const subj = { quote: `${q?.quote_no || ''} 報價確認`, payment: `${it.obj?.item || '款項'}付款提醒`, delivery: '想聽聽您的回饋', sample: '樣品回饋', lost: '問候｜REVOCO' }[it.kind];
+  return { line, email: `主旨：${subj}\n\n${who} 您好：\n\n${line.replace(new RegExp('^' + who + '(您好)?[，,]?'), '')}\n\n祝 順心\n${MY_NAME}｜REVOCO 睿握科技` };
+}
+// ---- 總覽：跟進中心卡片 ----
+function renderFUCard(res){
+  if (res.err) { $('fuCount').textContent = ''; $('fuChips').innerHTML = ''; $('fuList').innerHTML = `<div class="small muted">${res.err}</div>`; $('fuSoon').innerHTML = ''; return; }
+  fuItems = res.due; fuSoonItems = res.soon;
+  const kinds = Object.keys(FU_KIND).filter(k => fuItems.some(x => x.kind === k));
+  $('fuCount').textContent = fuItems.length ? `今天要追 ${fuItems.length} 件` : '';
+  $('fuChips').innerHTML = kinds.length > 1 ? [`<button class="chip ${!fuFilter ? 'active' : ''}" data-k="">全部 ${fuItems.length}</button>`, ...kinds.map(k => `<button class="chip ${fuFilter === k ? 'active' : ''}" data-k="${k}">${FU_KIND[k]} ${fuItems.filter(x => x.kind === k).length}</button>`)].join('') : '';
+  $('fuChips').querySelectorAll('.chip').forEach(b => b.onclick = () => { fuFilter = b.dataset.k; renderFUCard(res); });
+  const row = (it, i, list) => { const n = daysFromToday(it.due);
+    return `<div class="fu" data-i="${i}" data-l="${list}"><span><span class="k fu-${it.kind}">${FU_KIND[it.kind]}</span><b>${esc(it.title)}</b>${it.amount ? `　<span class="muted">NT$ ${fmt(it.amount)}</span>` : ''}<div class="small muted">${esc(it.label)}${it.skipped > 0 ? `（前面有 ${it.skipped} 次提醒沒跟到，直接從這次開始）` : ''}${it.snoozed ? '・已延後' : ''}</div></span><span class="small ${n < 0 ? 'overdue' : 'muted'}" style="white-space:nowrap">${n < 0 ? '過 ' + (-n) + ' 天' : n === 0 ? '今天' : it.due.slice(5)}</span></div>`; };
+  const list = fuItems.map((it, i) => ({ it, i })).filter(x => !fuFilter || x.it.kind === fuFilter);
+  $('fuList').innerHTML = list.length ? list.map(x => row(x.it, x.i, 'due')).join('') : '<div class="small muted">今天沒有要跟進的 👍</div>';
+  $('fuSoonSum').textContent = `接下來 7 天（${fuSoonItems.length}）`;
+  $('fuSoon').innerHTML = fuSoonItems.map((it, i) => row(it, i, 'soon')).join('') || '<div class="small muted">沒有</div>';
+  const fuAllItems = fuAllThreads.map(t => { const s = fuStepStatus(t).find(x => x.st === '預計' || x.st === '延後'); return s ? { ...t, ...s, due: s.note && s.st === '延後' ? fuStepStatus(t).find(x => x.st === '延後').date : s.date } : null; }).filter(Boolean).sort((a, b) => a.due.localeCompare(b.due));
+  $('fuAllSum').textContent = `全部排程：每件事的下一次提醒（${fuAllItems.length}）`;
+  $('fuAll').innerHTML = fuAllItems.map((it, i) => row(it, i, 'all')).join('') || '<div class="small muted">沒有</div>';
+  document.querySelectorAll('#fuList .fu, #fuSoon .fu, #fuAll .fu').forEach(el => el.onclick = () => openFU(({ due: fuItems, soon: fuSoonItems, all: fuAllItems })[el.dataset.l][el.dataset.i]));
+  const f = [['quote','報價：送出後第幾天（逗號分隔）'],['quote_expiry_before','報價：有效期前幾天提醒'],['receive','收款：到期日前後（負數＝到期前）'],['pay','付工廠：到期日前後'],['delivery','交貨後第幾天'],['sample','樣品寄出後第幾天'],['lost','流失後第幾天']];
+  $('fuRules').innerHTML = `<div class="grid g2" style="margin-top:6px">${f.map(([k, l]) => `<div><label>${l}</label><input data-fr="${k}" value="${esc([].concat(fuRules[k]).join(', '))}"></div>`).join('')}</div><button class="btn btn-sm" id="fuRulesSave" style="margin-top:8px">儲存天數</button>`;
+  $('fuRulesSave').onclick = async () => {
+    const v = { ...fuRules }; $('fuRules').querySelectorAll('[data-fr]').forEach(i => { const arr = i.value.split(/[,，\s]+/).map(Number).filter(x => !isNaN(x) && i.value.trim() !== ''); v[i.dataset.fr] = i.dataset.fr === 'quote_expiry_before' ? (arr[0] || 0) : [...new Set(arr)].sort((a, b) => a - b); });
+    try { await run(sb.from('app_settings').upsert({ key: 'followup_rules', value: v }, { onConflict: 'key' })); fuRules = v; toast('✅ 提醒天數已儲存'); renderDash(); } catch (e) { toast('⚠️ ' + e.message); }
+  };
+}
+// ---- 單筆跟進 ----
+function openFU(it){
+  fuCur = it; const dr = fuDraft(it); fuCur.draft = dr;
+  const c = custById(it.customer_id), k = contacts.find(x => x.id === it.contact_id);
+  $('fuTitle').textContent = `${FU_KIND[it.kind]}跟進：${it.title}`;
+  $('fuInfo').innerHTML = `<b>${esc(it.label)}</b>・${it.due}${c ? `・客戶 ${esc(c.name)}` : ''}${k ? `・窗口 ${esc(k.name)}` : ''}${it.amount ? `・NT$ ${fmt(it.amount)}` : ''}`
+    + (it.kind === 'quote' ? `<div class="muted">送出日 ${esc(it.base)}${it.obj.valid_until ? `・有效期到 ${esc(it.obj.valid_until)}` : ''}</div>` : '');
+  $('fuLine').textContent = dr.line;
+  $('fu_channel').value = it.kind === 'payment' && !it.rec ? '其他' : (k?.email && !k?.line_id && !k?.phone && !k?.mobile ? 'Email' : 'Line');
+  $('fu_outcome').value = ''; $('fu_note').value = '';
+  const ex = $('fuExtra'); ex.innerHTML = '';
+  const btn = (id, t, cls = '') => `<button class="btn btn-sm ${cls}" id="${id}" type="button">${t}</button> `;
+  if (it.kind === 'quote') ex.innerHTML = `<div class="small muted" style="margin-bottom:4px">報價有結果了？</div>${btn('fuQAccept', '客戶接受', 'btn-primary')}${btn('fuQReject', '客戶拒絕')}${btn('fuQStop', '對方已回覆，先停止提醒')}${it.step === 'exp' || it.step === 'expired' ? btn('fuQExtend', '有效期延長 30 天') : ''}<div id="fuRejectBox" class="hidden" style="margin-top:6px"><input id="fuRejectWhy" list="lostOptions" placeholder="為什麼沒成？（例：預算不足）"><button class="btn btn-sm" id="fuRejectOk" style="margin-top:6px">確定：報價拒絕、商機流失</button></div>`;
+  if (it.kind === 'payment') ex.innerHTML = btn('fuPaid', it.rec ? '✓ 已收到款項' : '✓ 已付款', 'btn-primary');
+  if (it.kind === 'delivery') ex.innerHTML = `<label class="check-row"><input type="checkbox" id="fuShowcase" ${it.obj.showcase_ok ? 'checked' : ''}> 客戶同意當案例</label><label style="margin-top:6px">客戶回饋（會存到專案）</label><input id="fuFeedback" value="${esc(it.obj.feedback || '')}">`;
+  if (it.kind === 'sample') ex.innerHTML = btn('fuSOk', '客戶確認樣品', 'btn-primary') + btn('fuSFix', '要修改（退回）');
+  if (it.kind === 'lost') ex.innerHTML = btn('fuReopen', '重新開啟這個商機') + btn('fuLStop', '不用再提醒');
+  const done = async (msg) => { $('fuModal').classList.add('hidden'); toast(msg); renderDash(); };
+  const stop = async (msg) => { await fuLog('停止'); await done(msg); };
+  $('fuQAccept')?.addEventListener('click', async () => { try { await run(sb.from('quotes').update({ status: '接受' }).eq('id', it.ref)); await fuLog('完成', '客戶接受'); await loadMasters(); done('🎉 報價已改成接受，系統已建立專案'); } catch (e) { toast('⚠️ ' + e.message); } });
+  $('fuQReject')?.addEventListener('click', () => $('fuRejectBox').classList.remove('hidden'));
+  $('fuRejectOk')?.addEventListener('click', async () => { const why = $('fuRejectWhy').value.trim() || null;
+    try { await run(sb.from('quotes').update({ status: '拒絕' }).eq('id', it.ref));
+      if (it.deal_id) await run(sb.from('deals').update({ stage: '流失', lost_reason: why }).eq('id', it.deal_id));
+      await fuLog('完成', '客戶拒絕' + (why ? '：' + why : '')); await loadMasters(); done('已記錄：報價拒絕' + (it.deal_id ? '、商機流失（3 個月後會提醒你再問候）' : '')); } catch (e) { toast('⚠️ ' + e.message); } });
+  $('fuQStop')?.addEventListener('click', async () => { if (!$('fu_note').value.trim()) { toast('請在「做了什麼」寫一下對方怎麼回'); $('fu_note').focus(); return; } try { await fuActivity(); await stop('已停止這張報價的提醒；記得到商機更新下一步'); } catch (e) { toast('⚠️ ' + e.message); } });
+  $('fuQExtend')?.addEventListener('click', async () => { const nv = addDays(it.obj.valid_until && it.obj.valid_until > today() ? it.obj.valid_until : today(), 30);
+    try { await run(sb.from('quotes').update({ valid_until: nv }).eq('id', it.ref)); await fuLog('完成', '有效期延長到 ' + nv); done(`有效期已延長到 ${nv}`); } catch (e) { toast('⚠️ ' + e.message); } });
+  $('fuPaid')?.addEventListener('click', async () => { try { await run(sb.from('payments').update({ status: '已付', paid_at: today() }).eq('id', it.ref)); await fuLog('完成', it.rec ? '已收款' : '已付款'); done(it.rec ? '✅ 已記錄收款' : '✅ 已記錄付款'); } catch (e) { toast('⚠️ ' + e.message); } });
+  $('fuSOk')?.addEventListener('click', async () => { try { await run(sb.from('samples').update({ status: '客戶確認', feedback: $('fu_note').value.trim() || it.obj.feedback || null }).eq('id', it.ref)); await fuActivity(); done('✅ 樣品已確認'); } catch (e) { toast('⚠️ ' + e.message); } });
+  $('fuSFix')?.addEventListener('click', async () => { try { await run(sb.from('samples').update({ status: '退回修改', feedback: $('fu_note').value.trim() || it.obj.feedback || null }).eq('id', it.ref)); await fuActivity(); done('已記錄：樣品要修改'); } catch (e) { toast('⚠️ ' + e.message); } });
+  $('fuReopen')?.addEventListener('click', async () => { try { await run(sb.from('deals').update({ stage: '詢價', next_follow_up: addDays(today(), 7) }).eq('id', it.ref)); await fuLog('完成', '重新開啟'); await loadMasters(); done('商機已重新開啟（階段：詢價）'); } catch (e) { toast('⚠️ ' + e.message); } });
+  $('fuLStop')?.addEventListener('click', () => stop('之後不再提醒這個流失商機'));
+  $('fuModal').classList.remove('hidden');
+}
+async function fuLog(action, note, snooze){
+  await run(sb.from('follow_ups').insert({ kind: fuCur.kind, ref_id: fuCur.ref, step: fuCur.step, action, note: note || $('fu_note').value.trim() || null, ...(snooze ? { snooze_until: snooze } : {}) }));
+}
+async function fuActivity(){
+  const it = fuCur, note = $('fu_note').value.trim() || `${FU_KIND[it.kind]}跟進（${it.label}）`, outcome = $('fu_outcome').value || null;
+  await run(sb.from('activities').insert({ customer_id: it.customer_id || null, contact_id: it.contact_id || null, deal_id: it.deal_id || null, project_id: it.project_id || null,
+    happened_at: today(), channel: $('fu_channel').value, summary: `【${FU_KIND[it.kind]}跟進】${it.title}：${note}`, ...(outcome ? { outcome } : {}) }));
+  if (it.contact_id) { const k = contacts.find(x => x.id === it.contact_id); if (k) { const patch = { last_contact_date: today(), ...stageBump(k, outcome) }; try { await run(sb.from('contacts').update(patch).eq('id', k.id)); Object.assign(k, patch); } catch {} } }
+  const c = custById(it.customer_id); if (c && (!c.last_contact_date || c.last_contact_date < today())) { try { await run(sb.from('customers').update({ last_contact_date: today() }).eq('id', c.id)); c.last_contact_date = today(); } catch {} }
+  await fuLog('已跟進', note);
+}
+$('fuCopyLine').onclick = () => fuCur && copyText(fuCur.draft.line);
+$('fuCopyMail').onclick = () => fuCur && copyText(fuCur.draft.email);
+$('fuDoneBtn').onclick = async () => {
+  const it = fuCur; if (!it) return;
+  $('fuDoneBtn').disabled = true;
+  try {
+    if (it.kind === 'delivery') { await run(sb.from('projects').update({ showcase_ok: !!$('fuShowcase')?.checked, feedback: $('fuFeedback')?.value.trim() || null }).eq('id', it.ref)); }
+    if (it.kind === 'payment' && !it.rec) await fuLog('已跟進'); else await fuActivity();
+    $('fuModal').classList.add('hidden');
+    const nx = it.steps.slice().sort((a, b) => a.date.localeCompare(b.date)).find(s => s.date > today());
+    toast('✅ 已記錄' + (nx ? `，下一次提醒 ${nx.date.slice(5)}（${nx.label}）` : '，這件事的提醒都跑完了'));
+    renderDash();
+  } catch (e) { toast('⚠️ ' + e.message); }
+  finally { $('fuDoneBtn').disabled = false; }
+};
+$('fuSnoozeBtn').onclick = async () => { const n = Number($('fu_snooze').value) || 7, until = addDays(today(), n);
+  try { await fuLog('延後', `延後到 ${until}`, until); $('fuModal').classList.add('hidden'); toast(`已延後到 ${until.slice(5)}`); renderDash(); } catch (e) { toast('⚠️ ' + e.message); } };
+
+// ---- 排程：每一步的狀態（已跟進／延後／待跟進／沒跟到／預計） ----
+function fuStepStatus(t){
+  const td = today(), logs = t.logs || [];
+  const stopped = logs.some(l => l.action === '停止');
+  const steps = t.steps.slice().sort((a, b) => a.date.localeCompare(b.date));
+  const past = steps.filter(s => s.date <= td), latest = past[past.length - 1];
+  return steps.map(s => {
+    const lg = logs.filter(l => l.step === s.step).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    const done = lg.find(l => ['已跟進','完成'].includes(l.action));
+    if (done) return { ...s, st: done.action, note: done.note };
+    if (stopped) return { ...s, st: '已停止' };
+    const sn = lg.find(l => l.action === '延後' && l.snooze_until);
+    if (s === latest) return sn && sn.snooze_until > td ? { ...s, st: '延後', note: `延到 ${sn.snooze_until.slice(5)}` } : { ...s, st: '待跟進' };
+    if (s.date <= td) return { ...s, st: '沒跟到' };
+    return { ...s, st: '預計' };
+  });
+}
+const fuRowsHTML = rows => `<div class="fusch">${rows.map(r => `<span class="d">${r.date.slice(5).replace('-', '/')}</span><span class="${r.st === '待跟進' ? 'now' : r.st === '沒跟到' ? 'past' : ''}">${esc(r.label)}${r.note ? `<span class="small muted">　${esc(String(r.note).slice(0, 40))}</span>` : ''}</span><span class="fst fst-${r.st}">${r.st}</span>`).join('')}</div>`;
+const fuScheduleHTML = t => fuRowsHTML(fuStepStatus(t));
+const fuProjected = (base, days, lab) => days.map(n => ({ date: addDays(base, n), label: lab(n), st: '預計' }));
+async function fuEnsure(force){ if (force || !fuData || Date.now() - fuLoadedAt > 15000) await loadFollowUps(); }
+const fuItemOf = t => { const cur = fuStepStatus(t).find(r => r.st === '待跟進'); return cur ? { ...t, ...cur, due: cur.date } : null; };
+// ---- 報價單上的跟進排程 ----
+async function renderQuoteFU(){
+  const box = $('qFu'); const q = current; if (!box || !q) return;
+  const st = $('f_status').value || q.status;
+  if (st === '草稿') {
+    const base = today(), valid = $('f_valid').value;
+    const rows = fuProjected(base, fuRules.quote || [], n => `送出後第 ${n} 天`);
+    if (valid) rows.push({ date: addDays(valid, -fuNum(fuRules.quote_expiry_before)), label: '報價快到期', st: '預計' }, { date: addDays(valid, 1), label: '報價已過期', st: '預計' });
+    box.innerHTML = `<div class="small muted" style="margin-bottom:6px">還沒送出。狀態改成「已送出」那天開始算；如果今天送出，預計會在這些日子提醒你：</div>${fuRowsHTML(rows.sort((a, b) => a.date.localeCompare(b.date)))}`;
+    return;
+  }
+  if (!q.id) { box.innerHTML = ''; return; }
+  if (st !== '已送出') {
+    let logs = []; try { logs = (await run(sb.from('follow_ups').select('*').eq('ref_id', q.id))).filter(l => l.kind === 'quote'); } catch {}
+    box.innerHTML = `<div class="small muted">報價已${esc(st)}，不再提醒。</div>` + (logs.length ? `<div class="hist" style="margin-top:6px">${logs.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).map(l => `<div class="small">${esc(String(l.created_at).slice(0, 10))}・${esc(l.action)}${l.note ? '：' + esc(l.note) : ''}</div>`).join('')}</div>` : '');
+    return;
+  }
+  box.innerHTML = '<div class="small muted">載入中…</div>';
+  try { await fuEnsure(true); } catch {}
+  if (!fuData) { box.innerHTML = '<div class="small muted">需要先執行 16 SQL（跟進中心）</div>'; return; }
+  const t = fuAllThreads.find(x => x.kind === 'quote' && x.ref === q.id);
+  if (!t) { box.innerHTML = '<div class="small muted">先按「儲存」，排程就會出來。</div>'; return; }
+  const stopped = (t.logs || []).some(l => l.action === '停止'), it = fuItemOf(t);
+  box.innerHTML = `<div class="small muted" style="margin-bottom:6px">送出日 ${esc(t.base)}${q.valid_until ? `・有效期到 ${esc(q.valid_until)}` : ''}${stopped ? '・<b>已停止提醒</b>' : ''}</div>${fuScheduleHTML(t)}
+    <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${it ? '<button class="btn btn-sm btn-primary" id="qFuOpen">現在跟進這一步</button>' : ''}<button class="btn btn-sm" id="qFuEarly">提早跟進（記一筆）</button></div>`;
+  $('qFuOpen')?.addEventListener('click', () => openFU(it));
+  $('qFuEarly').onclick = () => { const nx = fuStepStatus(t).find(r => ['待跟進','延後','預計'].includes(r.st)); if (!nx) { toast('排程都跑完了'); return; } openFU({ ...t, ...nx, due: nx.date }); };
+}
+$('f_valid').addEventListener('change', () => renderQuoteFU());
+// ---- 專案上的跟進排程（交貨回訪＋款項） ----
+async function renderProjFU(){
+  const p = projEditing, box = $('jFu'); if (!p || !box) return;
+  try { await fuEnsure(true); } catch {}
+  if (!fuData) { box.innerHTML = '<div class="small muted">需要先執行 16 SQL（跟進中心）</div>'; return; }
+  const parts = [];
+  const td = fuAllThreads.find(t => t.kind === 'delivery' && t.ref === p.id);
+  if (td) parts.push(`<div class="small" style="margin-bottom:4px"><b>交貨後回訪</b>（交貨日 ${esc(p.delivered_at || td.obj.delivered_at)}）</div>${fuScheduleHTML(td)}`);
+  else if (p.client_due) parts.push(`<div class="small" style="margin-bottom:4px"><b>交貨後回訪</b>　<span class="muted">還沒交貨，先依客戶交期 ${esc(p.client_due)} 預估；階段改成「已交貨」那天會用實際日期重算。</span></div>${fuRowsHTML(fuProjected(p.client_due, fuRules.delivery || [], n => n < 60 ? `交貨後第 ${n} 天回訪` : '明年同場合提醒'))}`);
+  else parts.push('<div class="small"><b>交貨後回訪</b>　<span class="muted">還沒交貨，也還沒填客戶交期。填了客戶交期就能先預估。</span></div>');
+  const pts = fuAllThreads.filter(t => t.kind === 'payment' && t.obj.project_id === p.id);
+  pts.forEach(t => parts.push(`<div class="small" style="margin-bottom:4px"><b>${t.rec ? '收' : '付'}${esc(t.obj.item || '款項')}　${esc(t.obj.currency)} ${fmt(t.amount)}</b>（到期 ${esc(t.obj.due_date)}）</div>${fuScheduleHTML(t)}`));
+  if (!pts.length) parts.push('<div class="small muted">沒有「還沒付、而且有到期日」的款項。在下面「收付款」加上到期日，就會排進來。</div>');
+  box.innerHTML = parts.join('<div style="height:12px"></div>');
+}
+// ---- 帳本：未收／未付款項 ----
+async function renderLedgerPays(){
+  const box = $('lPays'); if (!box) return;
+  let rows = [], projs = [];
+  try { [rows, projs] = await Promise.all([run(sb.from('payments').select('*')), run(sb.from('projects').select('*'))]); await fuEnsure(); }
+  catch (e) { box.innerHTML = `<div class="small muted">${esc(e.message)}</div>`; return; }
+  const open = rows.filter(r => r.status !== '已付').sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'));
+  const nextOf = r => { const t = fuAllThreads.find(x => x.kind === 'payment' && x.ref === r.id); if (!t) return r.due_date ? '' : '沒填到期日，不會提醒'; const s = fuStepStatus(t).find(x => ['待跟進','延後','預計'].includes(x.st)); return s ? `${s.st === '待跟進' ? '今天要追' : s.date.slice(5)}（${s.label}）` : ''; };
+  const sumT = (dir, cur, f = () => true) => open.filter(r => r.direction === dir && r.currency === cur && f(r)).reduce((a, r) => a + fuNum(r.amount), 0);
+  const od = r => r.due_date && r.due_date < today();
+  $('lPaysSum').textContent = open.length ? `未收 NT$ ${fmt(sumT('收客戶', 'TWD'))}（逾期 ${fmt(sumT('收客戶', 'TWD', od))}）・未付 ¥${fmt(sumT('付工廠', 'CNY'))}${sumT('付工廠', 'TWD') ? ' ＋ NT$ ' + fmt(sumT('付工廠', 'TWD')) : ''}` : '';
+  box.innerHTML = open.length ? `<div class="items-wrap"><table class="paytbl"><thead><tr><th>收／付</th><th>專案</th><th>項目</th><th style="text-align:right">金額</th><th>到期日</th><th>下次提醒</th></tr></thead><tbody>${open.map(r => { const p = projs.find(x => x.id === r.project_id);
+      return `<tr data-p="${r.project_id}" style="cursor:pointer"><td>${esc(r.direction)}</td><td>${esc(p?.name || '')}<div class="small muted">${esc(custById(p?.customer_id)?.name || '')}</div></td><td>${esc(r.item || '')}</td><td style="text-align:right">${esc(r.currency)} ${fmt(r.amount)}</td><td class="${od(r) ? 'overdue' : ''}">${esc(r.due_date || '—')}${od(r) ? `<div class="small">逾期 ${-daysFromToday(r.due_date)} 天</div>` : ''}</td><td class="small">${esc(nextOf(r))}</td></tr>`; }).join('')}</tbody></table></div>`
+    : '<div class="small muted">目前沒有未收或未付的款項。款項在各專案的「收付款」裡新增。</div>';
+  box.querySelectorAll('tr[data-p]').forEach(tr => tr.onclick = () => openProject(tr.dataset.p));
+}
+// ---- 專案：收付款 ----
+async function loadProjPays(){
+  const p = projEditing; if (!p) return;
+  let rows = [];
+  try { rows = (await run(sb.from('payments').select('*').eq('project_id', p.id))).sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999')); }
+  catch (e) { $('jPays').innerHTML = `<div class="small" style="color:var(--red)">${esc(e.message)}</div>`; return; }
+  const sum = (dir, paid) => rows.filter(r => r.direction === dir && r.currency === 'TWD' && (paid == null || (r.status === '已付') === paid)).reduce((a, r) => a + fuNum(r.amount), 0);
+  $('jPays').innerHTML = rows.length ? `<table class="paytbl"><thead><tr><th>收／付</th><th>項目</th><th style="text-align:right">金額</th><th>到期日</th><th>狀態</th><th></th></tr></thead><tbody>${rows.map(r => { const od = r.status !== '已付' && r.due_date && r.due_date < today();
+      return `<tr data-id="${r.id}"><td>${esc(r.direction)}</td><td>${esc(r.item || '')}${r.notes ? `<div class="small muted">${esc(r.notes)}</div>` : ''}</td><td style="text-align:right">${esc(r.currency)} ${fmt(r.amount)}</td><td class="${od ? 'overdue' : ''}">${esc(r.due_date || '—')}</td><td>${r.status === '已付' ? `✓ 已付 ${esc(r.paid_at || '')}` : esc(r.status)}</td><td style="white-space:nowrap">${r.status !== '已付' ? '<button class="btn btn-sm" data-paid>已收／已付</button> ' : ''}<button class="btn btn-sm btn-danger" data-del>刪</button></td></tr>`; }).join('')}</tbody></table>
+      <div class="small muted" style="margin-top:6px">收客戶（台幣）：已收 ${fmt(sum('收客戶', true))}／未收 ${fmt(sum('收客戶', false))}　每筆的提醒日期在上面「跟進排程」</div>`
+    : '<div class="small muted">還沒有收付款。可以按下面「依報價產生」，或自己加一筆。</div>';
+  $('jPays').querySelectorAll('tr[data-id]').forEach(tr => {
+    tr.querySelector('[data-paid]')?.addEventListener('click', async () => { try { await run(sb.from('payments').update({ status: '已付', paid_at: today() }).eq('id', tr.dataset.id)); toast('✅ 已記錄'); loadProjPays(); renderProjFU(); } catch (e) { toast('⚠️ ' + e.message); } });
+    tr.querySelector('[data-del]').onclick = async () => { if (!confirm('刪除這筆收付款？')) return; try { await run(sb.from('payments').delete().eq('id', tr.dataset.id)); loadProjPays(); renderProjFU(); } catch (e) { toast('⚠️ ' + e.message); } };
+  });
+  $('jp_hint').textContent = '';
+  if (p.quote_id) { try { const m = (await run(sb.from('quote_margin').select('*').eq('id', p.quote_id)))[0]; if (m) $('jp_hint').textContent = `報價含稅總額 NT$ ${fmt(m.grand_total_twd)}`; } catch {} }
+}
+$('jp_add').onclick = async () => {
+  const p = projEditing; if (!p) return; const amount = Number($('jp_amount').value);
+  if (!amount) { toast('請填金額'); return; }
+  try { await run(sb.from('payments').insert({ project_id: p.id, direction: $('jp_dir').value, item: $('jp_item').value, amount, currency: $('jp_cur').value, due_date: $('jp_due').value || null, notes: $('jp_note').value.trim() || null }));
+    $('jp_amount').value = ''; $('jp_due').value = ''; $('jp_note').value = ''; toast('✅ 已加入'); loadProjPays(); renderProjFU(); }
+  catch (e) { toast('⚠️ ' + e.message); }
+};
+$('jp_dir').addEventListener('change', () => { $('jp_cur').value = $('jp_dir').value === '付工廠' ? 'CNY' : 'TWD'; });
+$('jp_fromQuote').onclick = async () => {
+  const p = projEditing; if (!p?.quote_id) { toast('這個專案沒有連結報價，請自己加'); return; }
+  try {
+    const m = (await run(sb.from('quote_margin').select('*').eq('id', p.quote_id)))[0]; const total = Math.round(fuNum(m?.grand_total_twd));
+    if (!total) { toast('報價金額是 0'); return; }
+    const exist = await run(sb.from('payments').select('*').eq('project_id', p.id));
+    if (exist.some(r => r.direction === '收客戶' && ['訂金','尾款'].includes(r.item)) && !confirm('這個專案已經有訂金／尾款了，還要再產生一次嗎？')) return;
+    const pct = Math.min(100, Math.max(0, Number($('jp_pct').value) || 0)), dep = Math.round(total * pct / 100);
+    const rows = [];
+    if (dep) rows.push({ project_id: p.id, direction: '收客戶', item: '訂金', amount: dep, currency: 'TWD', due_date: addDays(p.order_date || today(), 7), notes: `報價 ${pct}%` });
+    if (total - dep) rows.push({ project_id: p.id, direction: '收客戶', item: '尾款', amount: total - dep, currency: 'TWD', due_date: p.client_due ? addDays(p.client_due, 30) : null, notes: p.client_due ? '客戶交期後 30 天' : '到期日請自己填（交期後幾天）' });
+    await run(sb.from('payments').insert(rows)); renderProjFU(); toast(`✅ 已產生訂金 ${fmt(dep)}${total - dep ? `、尾款 ${fmt(total - dep)}` : ''}，到期日可以再改`); loadProjPays();
+  } catch (e) { toast('⚠️ ' + e.message); }
+};
+
+// ---- 商機：樣品 ----
+async function loadDealSamples(id){
+  let rows = [];
+  try { rows = (await run(sb.from('samples').select('*').eq('deal_id', id))).sort((a, b) => String(b.sent_at || '').localeCompare(String(a.sent_at || ''))); }
+  catch (e) { $('dSamples').innerHTML = `<span style="color:var(--red)">${esc(e.message)}</span>`; return; }
+  const ST = ['製作中','已寄出','客戶確認','退回修改'];
+  $('dSamples').innerHTML = rows.length ? rows.map(r => `<div class="hl" data-id="${r.id}"><span><b>${esc(r.item || '樣品')}</b>　${esc(r.sent_at || '')}${r.sent_to ? '・寄給 ' + esc(r.sent_to) : ''}${r.feedback ? `<div class="muted">回饋：${esc(r.feedback)}</div>` : ''}</span><select data-st style="width:auto;min-height:32px">${ST.map(s => `<option ${s === r.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>`).join('') : '<span class="muted">還沒有寄過樣品</span>';
+  $('dSamples').querySelectorAll('[data-id]').forEach(el => el.querySelector('[data-st]').onchange = async e => { try { await run(sb.from('samples').update({ status: e.target.value }).eq('id', el.dataset.id)); toast('樣品狀態：' + e.target.value); } catch (err) { toast('⚠️ ' + err.message); } });
+}
+$('ds_add').onclick = async () => {
+  const d = dealEditing; if (!d) return; const item = $('ds_item').value.trim(); if (!item) { toast('請寫寄了什麼樣品'); return; }
+  try { await run(sb.from('samples').insert({ deal_id: d.id, customer_id: d.customer_id, item, sent_at: $('ds_sent').value || today(), sent_to: $('ds_to').value.trim() || null, status: '已寄出' }));
+    $('ds_item').value = ''; $('ds_to').value = ''; toast(`✅ 已記錄，第 ${(fuRules.sample || [3])[0]} 天會提醒你問回饋`); loadDealSamples(d.id); }
+  catch (e) { toast('⚠️ ' + e.message); }
+};
+
 // ================= 帳本 =================
 const iso = d => new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
 function periodRange(p){
@@ -5207,6 +5607,7 @@ function periodRange(p){
 
 let ledgerRows = [];
 async function renderLedger(){
+  renderLedgerPays();
   const [from, to] = periodRange($('lPeriod').value);
   $('lRange').textContent = $('lPeriod').value === 'all' ? '全部期間' : `${from} ～ ${to}`;
   try {
