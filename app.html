@@ -378,7 +378,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
 <!-- ===== 主畫面 ===== -->
 <div id="appView" class="hidden">
   <header>
-    <div class="brand">REVOCO <span style="font-size:10px;font-weight:400;opacity:.6" title="系統版本">v12.3</span></div>
+    <div class="brand">REVOCO <span style="font-size:10px;font-weight:400;opacity:.6" title="系統版本">v12.4</span></div>
     <nav class="tabs">
       <button class="tab" data-view="dash" data-g="home">總覽</button>
       <button class="tab" data-view="plan" data-g="sales">本週計畫</button>
@@ -724,6 +724,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
         <button class="btn btn-sm btn-orange" id="pdfBtn">客戶報價單 PDF</button>
         <button class="btn btn-sm btn-primary" id="saveBtn">儲存</button>
       </div>
+      <div id="qVerBar" class="card hidden" style="padding:10px 14px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b class="small">版本</b><div class="chips" id="qVersions" style="margin:0"></div><span class="small muted" id="qVerHint"></span></div></div>
 
       <div class="card">
         <h3>基本資料</h3>
@@ -1624,21 +1625,27 @@ async function renderQuoteList(){
   const box = $('quoteList');
   box.innerHTML = '<div class="empty">載入中…</div>';
   try {
-    let q = sb.from('quote_margin').select('*').order('issued_at', { ascending:false }).order('quote_no', { ascending:false }).limit(300);
-    if ($('qStatus').value) q = q.eq('status', $('qStatus').value);
+    let q = sb.from('quote_margin').select('*').order('issued_at', { ascending:false }).order('quote_no', { ascending:false }).limit(600);
     if ($('qCompany').value) q = q.eq('company_entity', $('qCompany').value);
-    let rows = await run(q);
+    let all = await run(q);
+    // 同一張報價的 V1、V2、V3 合成一列，顯示最新版
+    const fam = new Map();
+    for (const r of all) { const k = quoteBase(r.quote_no); const g = fam.get(k) || []; g.push(r); fam.set(k, g); }
+    let rows = [...fam.values()].map(g => { g.sort((a, b) => (parseInt(a.version) || 1) - (parseInt(b.version) || 1)); return { ...g[g.length - 1], _vers: g }; });
+    if ($('qStatus').value) rows = rows.filter(r => r.status === $('qStatus').value);
     const kw = $('qSearch').value.trim().toLowerCase();
     if (kw) {
       const hit = await run(sb.from('quote_items').select('quote_id').ilike('description', `%${kw}%`));
       const ids = new Set(hit.map(h => h.quote_id));
-      rows = rows.filter(r => ids.has(r.id) || r.quote_no.toLowerCase().includes(kw) || (custById(r.customer_id)?.name || '').toLowerCase().includes(kw));
+      rows = rows.filter(r => r._vers.some(v => ids.has(v.id) || v.quote_no.toLowerCase().includes(kw)) || (custById(r.customer_id)?.name || '').toLowerCase().includes(kw));
     }
+    rows.sort((a, b) => String(b.issued_at || '').localeCompare(String(a.issued_at || '')) || b.quote_no.localeCompare(a.quote_no));
     if (!rows.length) { box.innerHTML = '<div class="empty">還沒有報價。按右上角「＋ 新報價」開始。</div>'; return; }
     box.innerHTML = rows.map(r => {
       const grand = num(r.grand_total_twd);
+      const vers = r._vers.length > 1 ? `<div class="chips" style="margin:4px 0 0">${r._vers.map(v => `<button class="chip ${v.id === r.id ? 'active' : ''}" data-ver="${v.id}" style="padding:1px 8px;font-size:11px" title="${esc(v.status)}">V${parseInt(v.version) || 1}</button>`).join('')}</div>` : '';
       return `<div class="row" data-id="${r.id}">
-        <div><div class="qno">${esc(r.quote_no)}</div><span class="badge b-${r.company_entity}">${r.company_entity}</span></div>
+        <div><div class="qno">${esc(quoteBase(r.quote_no))}</div><span class="badge b-${r.company_entity}">${r.company_entity}</span>${r._vers.length > 1 ? ` <span class="small muted">最新 V${parseInt(r.version) || 1}・共 ${r._vers.length} 版</span>` : ''}${vers}</div>
         <div class="cust">${esc(custById(r.customer_id)?.name || '（未選客戶）')}</div>
         <div class="c-date muted">${esc(r.issued_at || '')}</div>
         <div class="right"><b>NT$ ${fmt(grand)}</b></div>
@@ -1648,13 +1655,16 @@ async function renderQuoteList(){
         </select></div>
       </div>`;
     }).join('');
-    box.querySelectorAll('.row').forEach(el => el.onclick = e => { if (e.target.tagName !== 'SELECT') openQuote(el.dataset.id); });
-    box.querySelectorAll('[data-status]').forEach(sel => sel.onchange = async () => {
-      await updateStatus(sel.dataset.status, sel.value); sel.className = 'status-select st-' + sel.value;
-    });
+    box.querySelectorAll('.row').forEach(el => el.onclick = e => { if (e.target.tagName === 'SELECT') return; const v = e.target.closest('[data-ver]'); openQuote(v ? v.dataset.ver : el.dataset.id); });
+    box.querySelectorAll('[data-status]').forEach(sel => { const r = rows.find(x => x.id === sel.dataset.status); sel.onchange = async () => {
+      if (sel.value === '拒絕' && r.status !== '拒絕') { sel.value = r.status; openRejectDialog(r, 'list'); return; }   // 先問原因
+      await updateStatus(sel.dataset.status, sel.value); r.status = sel.value; sel.className = 'status-select st-' + sel.value;
+      if (sel.value === '已送出') dealStageAtLeast(r.deal_id, '報價');
+    }; });
   } catch (e) { box.innerHTML = `<div class="empty" style="color:var(--red)">讀取失敗：${esc(e.message)}</div>`; }
 }
 
+const quoteBase = no => String(no || '').replace(/-V\d+$/, '');
 async function updateStatus(id, status){
   try {
     await run(sb.from('quotes').update({ status }).eq('id', id));
@@ -1709,7 +1719,7 @@ const F = { company_entity:'f_company', quote_no:'f_qno', issued_at:'f_issued', 
   sales_tax_pct:'f_salestax', payment_terms:'f_terms', remark:'f_remark', cost_currency:'f_costcur' };
 
 function fillEditor(){
-  setTimeout(() => renderQuoteFU(), 0);
+  setTimeout(() => { renderQuoteFU(); renderQuoteVersions(); }, 0);
   for (const [k, id] of Object.entries(F)) $(id).value = current[k] ?? '';
   if (!current.cost_currency) $('f_costcur').value = 'CNY';
   if ($('f_costcur').value === 'CNY' && !num($('f_rate').value)) $('f_rate').value = DEFAULTS.rate;   // 匯率空白會讓成本變 0
@@ -1975,6 +1985,20 @@ $('copyBtn').onclick = async () => {
     toast(`✅ 已複製成第 ${v} 版，可以直接改${extra}`);
   }
 };
+// ---- 報價單上方：V1、V2、V3 切換 ----
+async function renderQuoteVersions(){
+  const bar = $('qVerBar'); if (!bar) return;
+  if (!current?.id) { bar.classList.add('hidden'); return; }
+  let vers = [];
+  try { const base = quoteBase(current.quote_no); vers = (await run(sb.from('quotes').select('id,quote_no,version,status,issued_at').ilike('quote_no', `${base}%`))).filter(v => quoteBase(v.quote_no) === base).sort((a, b) => (parseInt(a.version) || 1) - (parseInt(b.version) || 1)); } catch { vers = []; }
+  bar.classList.remove('hidden');
+  $('qVersions').innerHTML = (vers.length ? vers : [current]).map(v => `<button class="chip ${v.id === current.id ? 'active' : ''}" data-ver="${v.id}">V${parseInt(v.version) || 1}・${esc(v.status)}${v.issued_at ? ' ' + esc(String(v.issued_at).slice(5)) : ''}</button>`).join('') + '<button class="chip" id="qVerNew">＋ 改價做新版本</button>';
+  const latest = vers[vers.length - 1];
+  $('qVerHint').textContent = vers.length > 1 ? (latest.id === current.id ? '這是最新版' : `你在看舊版，最新是 V${parseInt(latest.version) || 1}`) : '改價、改數量就按「＋ 改價做新版本」，舊版會留著對照';
+  $('qVersions').querySelectorAll('[data-ver]').forEach(b => b.onclick = async () => { if (b.dataset.ver === current.id) return; if (dirty && !await saveQuote(true)) return; openQuote(b.dataset.ver); });
+  $('qVerNew').onclick = () => $('copyBtn').click();
+}
+
 // 商機階段只往前推，不往回改（已成交／流失不動）
 async function dealStageAtLeast(dealId, stage){
   const d = deals.find(x => x.id === dealId); if (!d || ['成交','流失'].includes(d.stage)) return false;
@@ -2002,7 +2026,8 @@ $('rejOk').onclick = async () => {
       await run(sb.from('follow_ups').insert({ kind: 'quote', ref_id: q.id, step: 'closed', action: '完成', note: `客戶拒絕：${why}` }));
       $('rejModal').classList.add('hidden'); await loadMasters();
       toast(`已記錄：${q.quote_no} 拒絕${q.deal_id ? '、商機流失' : ''}（原因：${why}）${q.deal_id ? '，3 個月後提醒你再問候' : ''}`);
-      if (rejFrom === 'editor') { current.status = '拒絕'; $('f_status').value = '拒絕'; setDirty(false, '已儲存'); renderQuoteFU(); } else renderDash();
+      if (rejFrom === 'editor') { current.status = '拒絕'; $('f_status').value = '拒絕'; setDirty(false, '已儲存'); renderQuoteFU(); renderQuoteVersions(); }
+      else if (rejFrom === 'list') renderQuoteList(); else renderDash();
     } catch (e) { toast('⚠️ ' + e.message); }
   } else {
     $('rejModal').classList.add('hidden');
@@ -5628,8 +5653,10 @@ async function renderQuoteFU(){
   if (!t) { box.innerHTML = '<div class="small muted">先按「儲存」，排程就會出來。</div>'; return; }
   const stopped = (t.logs || []).some(l => l.action === '停止'), it = fuItemOf(t);
   box.innerHTML = `<div class="small muted" style="margin-bottom:6px">送出日 ${esc(t.base)}${q.valid_until ? `・有效期到 ${esc(q.valid_until)}` : ''}${stopped ? `・<b>已停止提醒</b>${(t.logs || []).find(l => l.action === '停止')?.note ? '（' + esc((t.logs || []).find(l => l.action === '停止').note) + '）' : ''}` : ''}</div>${fuScheduleHTML(t)}
-    <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${it ? '<button class="btn btn-sm btn-primary" id="qFuOpen">現在跟進這一步</button>' : ''}<button class="btn btn-sm" id="qFuEarly">提早跟進（記一筆）</button></div>`;
+    <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${it ? '<button class="btn btn-sm btn-primary" id="qFuOpen">現在跟進這一步</button>' : ''}<button class="btn btn-sm" id="qFuEarly">提早跟進（記一筆）</button><span style="flex:1"></span><button class="btn btn-sm" id="qFuAccept">客戶接受</button><button class="btn btn-sm" id="qFuReject">客戶拒絕（填原因）</button></div>`;
   $('qFuOpen')?.addEventListener('click', () => openFU(it));
+  $('qFuAccept').onclick = () => { $('f_status').value = '接受'; $('f_status').dispatchEvent(new Event('change')); };
+  $('qFuReject').onclick = () => openRejectDialog(current, 'editor');
   $('qFuEarly').onclick = () => { const nx = fuStepStatus(t).find(r => ['待跟進','延後','預計'].includes(r.st)); if (!nx) { toast('排程都跑完了'); return; } openFU({ ...t, ...nx, due: nx.date }); };
 }
 $('f_valid').addEventListener('change', () => renderQuoteFU());
