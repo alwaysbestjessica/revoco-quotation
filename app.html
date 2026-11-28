@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>REVOCO 工作台</title>
@@ -377,7 +378,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
 <!-- ===== 主畫面 ===== -->
 <div id="appView" class="hidden">
   <header>
-    <div class="brand">REVOCO <span style="font-size:10px;font-weight:400;opacity:.6" title="系統版本">v12.2</span></div>
+    <div class="brand">REVOCO <span style="font-size:10px;font-weight:400;opacity:.6" title="系統版本">v12.3</span></div>
     <nav class="tabs">
       <button class="tab" data-view="dash" data-g="home">總覽</button>
       <button class="tab" data-view="plan" data-g="sales">本週計畫</button>
@@ -777,6 +778,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
         </div>
         <button class="btn btn-sm" id="addItemBtn" style="margin-top:10px">＋ 加一列</button>
         <button class="btn btn-sm" id="sqPickBtn" style="margin-top:10px">📋 從工廠報價帶入</button>
+        <button class="btn btn-sm" id="sqFromQuoteBtn" style="margin-top:10px">📥 把工廠成本存到工廠報價庫</button>
         <p class="small muted" style="margin:8px 0 0">淺橘色欄位只在內部看得到，不會印在客戶報價單上。成本：填「成本單價」或直接填「成本小計」都可以，另一個會自動算；採購數量空白＝跟報價數量一樣；客製費是整批只收一次的費用（開模費、版費）。成本幣別在下面「成本設定」選。</p>
       </div>
 
@@ -1400,6 +1402,16 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
     <p class="small muted" style="margin-top:0">勾選要更新的欄位，可以先修改辨識錯的字。原本有資料的欄位預設不勾，不會被蓋掉。</p>
     <div id="ocrBody"></div>
     <div class="actions"><button class="btn" data-close>取消</button><button class="btn btn-primary" id="ocrApply">更新這個人</button></div>
+  </div>
+</div>
+
+<!-- 報價單 → 工廠報價庫 -->
+<div class="modal-bg hidden" id="sqFqModal">
+  <div class="modal wide">
+    <h3>把工廠成本存到工廠報價庫</h3>
+    <p class="small muted" style="margin-top:0">勾選要存的品項。每一列會變成一筆工廠報價（工廠、商品、規格、成本單價、數量），之後比價、帶入新報價都找得到。已經存過的品項不會重複存。</p>
+    <div id="sqFqList"></div>
+    <div class="actions"><button class="btn" data-close>取消</button><button class="btn btn-primary" id="sqFqOk">存進工廠報價庫</button></div>
   </div>
 </div>
 
@@ -4392,6 +4404,36 @@ $('sqe_arch').onclick = async () => {
   catch (e) { toast('⚠️ ' + e.message); }
 };
 
+// ---------- 報價單的工廠成本 → 工廠報價庫 ----------
+let sqFqRows = [];
+$('sqFromQuoteBtn').onclick = async () => {
+  if (!await saveQuote(true)) { toast('請先選客戶，存檔後才能匯出'); return; }
+  readEditor();
+  const cur = $('f_costcur').value === 'TWD' ? 'TWD' : 'CNY';
+  let saved = [];
+  try { saved = (await run(sb.from('supplier_quotes').select('*'))).filter(r => r.raw && r.raw.from_quote_id === current.id); } catch (e) { toast('⚠️ 需要先執行 13 SQL（工廠報價庫）'); return; }
+  const its = await run(sb.from('quote_items').select('*').eq('quote_id', current.id).order('sort_order'));
+  sqFqRows = its.filter(it => it.description && (it.supplier_id || Number(it.unit_cost_cny) > 0)).map(it => ({ it, done: saved.some(r => r.product_name === it.description && r.supplier_id === it.supplier_id && Math.abs(Number(r.unit_price) - Number(it.unit_cost_cny)) < 0.0001), cur }));
+  $('sqFqList').innerHTML = sqFqRows.length ? `<div class="items-wrap"><table class="paytbl"><thead><tr><th></th><th>品項</th><th>工廠</th><th style="text-align:right">成本單價</th><th style="text-align:right">數量</th></tr></thead><tbody>${sqFqRows.map((r, i) => { const sup = suppliers.find(s => s.id === r.it.supplier_id);
+      return `<tr><td><input type="checkbox" data-i="${i}" ${r.done ? 'disabled' : (sup && Number(r.it.unit_cost_cny) > 0 ? 'checked' : '')} style="width:18px;height:18px;min-height:0"></td><td><b>${esc(r.it.description)}</b>${r.it.spec ? `<div class="small muted">${esc(r.it.spec)}</div>` : ''}${r.done ? '<div class="small muted">已經存過</div>' : ''}</td><td>${sup ? esc(sup.name) : '<span class="small" style="color:var(--red)">沒選工廠</span>'}</td><td style="text-align:right">${Number(r.it.unit_cost_cny) > 0 ? `${cur} ${fmt(r.it.unit_cost_cny, 2)}` : '<span class="small muted">沒填</span>'}</td><td style="text-align:right">${fmt(r.it.cost_qty || r.it.quantity || 0)}</td></tr>`; }).join('')}</tbody></table></div>`
+    : '<div class="small muted">這張報價的品項還沒有填工廠或成本。在品項表格的「工廠」「成本單價」欄位填好再存。</div>';
+  $('sqFqModal').classList.remove('hidden');
+};
+$('sqFqOk').onclick = async () => {
+  const pick = [...$('sqFqList').querySelectorAll('input[data-i]:checked')].map(cb => sqFqRows[cb.dataset.i]);
+  if (!pick.length) { toast('沒有勾選任何品項'); return; }
+  const bad = pick.filter(r => !r.it.supplier_id || !(Number(r.it.unit_cost_cny) > 0));
+  if (bad.length) { toast(`「${bad[0].it.description}」沒有工廠或成本，先在品項表格補上`); return; }
+  const rows = pick.map(r => { const sup = suppliers.find(s => s.id === r.it.supplier_id); const qty = Number(r.it.cost_qty || r.it.quantity) || null;
+    return { product_name: r.it.description, supplier_id: r.it.supplier_id, supplier_name: sup?.name || null, spec: r.it.spec || null, currency: r.cur,
+      unit_price: Number(r.it.unit_cost_cny), price_tiers: qty ? [{ qty, price: Number(r.it.unit_cost_cny) }] : [], moq: null,
+      setup_fee: Number(r.it.custom_fee_cny) > 0 ? Number(r.it.custom_fee_cny) : null, tax_point_pct: sup?.tax_point_pct ?? null,
+      quote_date: current.issued_at || today(), source_channel: '報價單', notes: `來自報價單 ${current.quote_no}${r.it.note ? '；' + r.it.note : ''}`,
+      raw: { from_quote_id: current.id, from_quote_no: current.quote_no, from_item_id: r.it.id } }; });
+  try { await run(sb.from('supplier_quotes').insert(rows)); $('sqFqModal').classList.add('hidden'); toast(`✅ 已存 ${rows.length} 筆到工廠報價庫`); }
+  catch (e) { toast('⚠️ 存檔失敗：' + e.message); }
+};
+
 // ---------- 從工廠報價帶入報價單 ----------
 $('sqPickBtn').onclick = async () => {
   try { sqRows = await run(sb.from('supplier_quotes').select('*').order('quote_date', { ascending:false })); } catch (e) { toast('⚠️ 讀不到工廠報價：' + e.message); return; }
@@ -5678,6 +5720,20 @@ $('ds_add').onclick = async () => {
     $('ds_item').value = ''; $('ds_to').value = ''; toast(`✅ 已記錄，第 ${(fuRules.sample || [3])[0]} 天會提醒你問回饋`); loadDealSamples(d.id); }
   catch (e) { toast('⚠️ ' + e.message); }
 };
+
+// ================= 版本檢查：網站有新版時提醒重新整理 =================
+const APP_VERSION = (document.querySelector('.brand span[title="系統版本"]')?.textContent || '').trim();
+async function checkNewVersion(){
+  if (!/^https?:/.test(location.protocol) || window.__SB__) return;
+  try {
+    const t = await (await fetch(location.pathname + '?vcheck=' + Date.now(), { cache: 'no-store' })).text();
+    const v = (t.match(/title="系統版本">(v[\d.]+)/) || [])[1];
+    if (v && APP_VERSION && v !== APP_VERSION && !document.getElementById('newVerBar')) {
+      document.body.insertAdjacentHTML('afterbegin', `<div id="newVerBar" style="position:sticky;top:0;z-index:999;background:#E8743B;color:#fff;padding:10px 14px;font-size:14px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap">網站有新版本 ${v}（你現在看到的是 ${APP_VERSION}）<button class="btn btn-sm" style="background:#fff;color:#E8743B" onclick="location.replace(location.pathname + '?v=' + Date.now())">按這裡更新</button></div>`);
+    }
+  } catch {}
+}
+setTimeout(checkNewVersion, 3000); setInterval(checkNewVersion, 30 * 60 * 1000);
 
 // ================= 帳本 =================
 const iso = d => new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
