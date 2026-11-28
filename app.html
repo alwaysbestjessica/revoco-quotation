@@ -378,7 +378,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
 <!-- ===== 主畫面 ===== -->
 <div id="appView" class="hidden">
   <header>
-    <div class="brand">REVOCO <span style="font-size:10px;font-weight:400;opacity:.6" title="系統版本">v12.4</span></div>
+    <div class="brand">REVOCO <span style="font-size:10px;font-weight:400;opacity:.6" title="系統版本">v12.5</span></div>
     <nav class="tabs">
       <button class="tab" data-view="dash" data-g="home">總覽</button>
       <button class="tab" data-view="plan" data-g="sales">本週計畫</button>
@@ -1026,8 +1026,8 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
     <h3 id="dealTitle">商機</h3>
     <div class="grid g3">
       <div style="grid-column:1/-1"><label>商機名稱 *</label><input id="d_title" placeholder="例：芝初 2027 年節禮盒"></div>
-      <div><label>客戶 *（打字搜尋）</label><input id="d_customer" list="customerOptions"></div>
-      <div><label>窗口</label><select id="d_contact"><option value="">—</option></select></div>
+      <div><label>客戶／公司 *（選舊的，或直接打新公司名）</label><input id="d_customer" list="customerOptions" placeholder="例：綠點設計"><div class="small muted" id="d_custHint" style="margin-top:3px"></div></div>
+      <div><label>窗口（公司的人＋人脈裡還沒有公司的人）</label><select id="d_contact"><option value="">—</option></select></div>
       <div><label>負責公司</label><select id="d_company"><option>REVOCO</option><option>JULI</option></select></div>
       <div><label>階段</label><select id="d_stage"></select></div>
       <div><label>預估金額 NT$</label><input id="d_value" type="number"></div>
@@ -2970,11 +2970,20 @@ async function moveDeal(d, stage){
 }
 
 function fillDealContacts(sel){
-  const c = custByName($('d_customer').value);
+  const name = $('d_customer').value.trim(), c = custByName(name);
   const list = c ? contacts.filter(x => x.customer_id === c.id) : [];
-  $('d_contact').innerHTML = '<option value="">—</option>' + list.map(x => `<option value="${x.id}">${esc(x.name)}${x.title ? '（' + esc(x.title) + '）' : ''}</option>`).join('');
-  if (sel && list.some(x => x.id === sel)) $('d_contact').value = sel; else if (list.length) $('d_contact').value = list[0].id;
+  const free = contacts.filter(x => !x.customer_id && x.relation_status !== '封存').sort((a, b) => (normName(a.company_name_raw) === normName(name) ? -1 : 0) - (normName(b.company_name_raw) === normName(name) ? -1 : 0) || a.name.localeCompare(b.name, 'zh-Hant'));
+  const opt = x => `<option value="${x.id}">${esc(x.name)}${x.title ? '（' + esc(x.title) + '）' : ''}${!x.customer_id && x.company_name_raw ? '・' + esc(x.company_name_raw) : ''}</option>`;
+  $('d_contact').innerHTML = '<option value="">—</option>' + (list.length ? `<optgroup label="${esc(c.name)} 的窗口">${list.map(opt).join('')}</optgroup>` : '') + (free.length ? `<optgroup label="人脈（還沒有連到公司）">${free.map(opt).join('')}</optgroup>` : '');
+  if (sel && contacts.some(x => x.id === sel)) $('d_contact').value = sel;
+  else if (list.length) $('d_contact').value = list[0].id;
+  else { const m = free.find(x => name && normName(x.company_name_raw) === normName(name)); if (m) $('d_contact').value = m.id; }
+  $('d_custHint').textContent = !name ? '' : c ? '' : '新公司：儲存時會自動新增到「客戶」，狀態是「潛在」（還不是正式客戶）。';
 }
+$('d_contact').addEventListener('change', () => {   // 選了人脈裡的人，公司欄還空著就帶入他名片上的公司
+  const k = contacts.find(x => x.id === $('d_contact').value);
+  if (k && !$('d_customer').value.trim()) { $('d_customer').value = personCompany(k) || ''; fillDealContacts(k.id); }
+});
 const DF = { title:'d_title', company_entity:'d_company', stage:'d_stage', est_value:'d_value', probability:'d_prob', occasion:'d_occasion',
   quantity:'d_qty', needed_by:'d_needed', next_follow_up:'d_follow', next_step:'d_next', requirement:'d_req', lost_reason:'d_lost' };
 function openDeal(id, preset = {}){
@@ -2995,11 +3004,18 @@ function openDeal(id, preset = {}){
 }
 $('dNewBtn').onclick = () => openDeal(null);
 $('d_stage').addEventListener('change', () => $('d_lostWrap').classList.toggle('hidden', $('d_stage').value !== '流失'));
-$('d_customer').addEventListener('input', () => { const c = custByName($('d_customer').value); fillDealContacts(); if (c && !dealEditing) $('d_company').value = c.company_entity; });
+$('d_customer').addEventListener('input', () => { const c = custByName($('d_customer').value); fillDealContacts($('d_contact').value); if (c && !dealEditing) $('d_company').value = c.company_entity; });
 
 async function saveDeal(silent){
   const title = $('d_title').value.trim(); if (!title) { toast('請填商機名稱'); return null; }
-  const c = custByName($('d_customer').value); if (!c) { toast('請選客戶（找不到的話先到「客戶」新增）'); return null; }
+  const cname = $('d_customer').value.trim(); if (!cname) { toast('請填客戶／公司名稱（新公司直接打名字就好）'); return null; }
+  let c = custByName(cname), made = '';
+  if (!c) {   // 新認識的公司：自動建成「潛在」客戶
+    try { c = await run(sb.from('customers').insert({ name: cname, status: '潛在', company_entity: $('d_company').value }).select().single()); made = `，並新增「${cname}」為潛在客戶`; }
+    catch (e) { toast('⚠️ 新增公司失敗：' + e.message); return null; }
+  }
+  const k = contacts.find(x => x.id === $('d_contact').value);
+  if (k && !k.customer_id) { try { await run(sb.from('contacts').update({ customer_id: c.id }).eq('id', k.id)); k.customer_id = c.id; made += `，${k.name} 已連到這家公司`; } catch {} }
   const row = { customer_id:c.id, contact_id:$('d_contact').value || null };
   for (const [k, el] of Object.entries(DF)) {
     const v = $(el).value.trim();
@@ -3011,7 +3027,7 @@ async function saveDeal(silent){
     const d = dealEditing ? await run(sb.from('deals').update(row).eq('id', dealEditing.id).select().single())
                           : await run(sb.from('deals').insert(row).select().single());
     await loadMasters(); dealEditing = deals.find(x => x.id === d.id);
-    if (!silent) toast('✅ 商機已儲存');
+    if (!silent || made) toast('✅ 商機已儲存' + made);
     return dealEditing;
   } catch (e) { toast('⚠️ 儲存失敗：' + e.message); return null; }
 }
