@@ -1395,6 +1395,18 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
   </div>
 </div>
 
+<!-- 客戶拒絕報價 -->
+<div class="modal-bg hidden" id="rejModal">
+  <div class="modal">
+    <h3 id="rejTitle">客戶拒絕這張報價</h3>
+    <p class="small muted" style="margin-top:0">先選是哪一種情況：</p>
+    <label class="check-row" style="align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px"><input type="radio" name="rejType" value="lost" checked style="width:18px;height:18px;min-height:0;margin-top:2px"><span><b>整個案子沒成交</b><br><span class="small muted">報價改成「拒絕」，商機一起改成「流失」，3 個月和 6 個月後提醒你再問候。</span></span></label>
+    <div id="rejLostBox" style="margin:0 0 10px 28px"><label>沒成交的原因（必填）</label><input id="rejWhy" list="lostOptions" placeholder="例：預算不足、輸給對手、時程來不及"></div>
+    <label class="check-row" style="align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:10px"><input type="radio" name="rejType" value="revise" style="width:18px;height:18px;min-height:0;margin-top:2px"><span><b>這版沒過，還會再報</b><br><span class="small muted">這一版停止跟進提醒，馬上複製出下一版讓你改價；商機繼續談（階段改成「議價」）。</span></span></label>
+    <div class="actions"><button class="btn" data-close>取消</button><button class="btn btn-primary" id="rejOk">確定</button></div>
+  </div>
+</div>
+
 <!-- 跟進中心：單筆跟進 -->
 <div class="modal-bg hidden" id="fuModal">
   <div class="modal">
@@ -1915,8 +1927,13 @@ async function saveQuote(silent=false){
 $('saveBtn').onclick = () => saveQuote(false);
 $('backBtn').onclick = () => switchView('list');
 $('f_status').addEventListener('change', async () => {
+  if ($('f_status').value === '拒絕' && current?.status !== '拒絕') {   // 先問是整個案子沒成交，還是要改版再報
+    $('f_status').value = current?.status || '草稿';
+    if (!current?.id && !await saveQuote(true)) return;
+    openRejectDialog(current, 'editor'); return;
+  }
   if ($('f_status').value === '接受' && await saveQuote(true)) toast('✅ 已改成「接受」，並自動建立專案');
-  if ($('f_status').value === '已送出' && await saveQuote(true)) toast(`✅ 已送出：第 ${(fuRules.quote || []).join('、')} 天和有效期前，跟進中心會提醒你追`);
+  if ($('f_status').value === '已送出' && await saveQuote(true)) { toast(`✅ 已送出：第 ${(fuRules.quote || []).join('、')} 天和有效期前，跟進中心會提醒你追`); dealStageAtLeast(current.deal_id, '報價'); }
   if (['草稿','拒絕'].includes($('f_status').value)) await saveQuote(true);
   renderQuoteFU();
 });
@@ -1925,11 +1942,52 @@ $('copyBtn').onclick = async () => {
   if (!await saveQuote(true)) return;
   const base = current.quote_no.replace(/-V\d+$/, '');
   const v = (parseInt(current.version) || 1) + 1;
+  const old = { id: current.id, status: current.status, deal_id: current.deal_id };
   current = { ...current, id:null, version:v, status:'草稿', quote_no:`${base}-V${v}`, issued_at:today(), valid_until:addDays(today(), DEFAULTS.validDays) };
   items = items.map(it => ({ ...it, id:undefined, quote_id:undefined }));
   fees = fees.map(f => ({ ...f, id:undefined, quote_id:undefined }));
   fillEditor(); dirty = true;
-  if (await saveQuote(true)) toast(`✅ 已複製成第 ${v} 版，可以直接改`);
+  if (await saveQuote(true)) {
+    let extra = '';
+    if (old.status === '已送出') { try { await run(sb.from('follow_ups').insert({ kind: 'quote', ref_id: old.id, step: 'revised', action: '停止', note: `已改版為 ${current.quote_no}` })); extra = '，舊版停止跟進提醒'; } catch {} }
+    if (await dealStageAtLeast(old.deal_id, '議價')) extra += '，商機改成「議價」';
+    toast(`✅ 已複製成第 ${v} 版，可以直接改${extra}`);
+  }
+};
+// 商機階段只往前推，不往回改（已成交／流失不動）
+async function dealStageAtLeast(dealId, stage){
+  const d = deals.find(x => x.id === dealId); if (!d || ['成交','流失'].includes(d.stage)) return false;
+  if (DEAL_STAGES.indexOf(d.stage) >= DEAL_STAGES.indexOf(stage)) return false;
+  try { await run(sb.from('deals').update({ stage }).eq('id', d.id)); d.stage = stage; return true; } catch { return false; }
+}
+// ---- 客戶拒絕報價：整個案子沒成交，或改版再報 ----
+let rejQuote = null, rejFrom = '';
+function openRejectDialog(q, from){
+  rejQuote = q; rejFrom = from;
+  $('rejTitle').textContent = `客戶拒絕：${q.quote_no}`;
+  $('rejWhy').value = deals.find(x => x.id === q.deal_id)?.lost_reason || '';
+  document.querySelector('input[name=rejType][value=lost]').checked = true; $('rejLostBox').classList.remove('hidden');
+  $('rejModal').classList.remove('hidden');
+}
+document.querySelectorAll('input[name=rejType]').forEach(r => r.addEventListener('change', () => $('rejLostBox').classList.toggle('hidden', document.querySelector('input[name=rejType]:checked').value !== 'lost')));
+$('rejOk').onclick = async () => {
+  const q = rejQuote; if (!q) return;
+  const type = document.querySelector('input[name=rejType]:checked').value;
+  if (type === 'lost') {
+    const why = $('rejWhy').value.trim(); if (!why) { toast('請填沒成交的原因'); $('rejWhy').focus(); return; }
+    try {
+      await run(sb.from('quotes').update({ status: '拒絕' }).eq('id', q.id));
+      if (q.deal_id) await run(sb.from('deals').update({ stage: '流失', lost_reason: why }).eq('id', q.deal_id));
+      await run(sb.from('follow_ups').insert({ kind: 'quote', ref_id: q.id, step: 'closed', action: '完成', note: `客戶拒絕：${why}` }));
+      $('rejModal').classList.add('hidden'); await loadMasters();
+      toast(`已記錄：${q.quote_no} 拒絕${q.deal_id ? '、商機流失' : ''}（原因：${why}）${q.deal_id ? '，3 個月後提醒你再問候' : ''}`);
+      if (rejFrom === 'editor') { current.status = '拒絕'; $('f_status').value = '拒絕'; setDirty(false, '已儲存'); renderQuoteFU(); } else renderDash();
+    } catch (e) { toast('⚠️ ' + e.message); }
+  } else {
+    $('rejModal').classList.add('hidden');
+    if (rejFrom !== 'editor' || current?.id !== q.id) await openQuote(q.id);
+    $('copyBtn').click();
+  }
 };
 
 $('delBtn').onclick = async () => {
@@ -5393,7 +5451,7 @@ function openFU(it){
   $('fu_outcome').value = ''; $('fu_note').value = '';
   const ex = $('fuExtra'); ex.innerHTML = '';
   const btn = (id, t, cls = '') => `<button class="btn btn-sm ${cls}" id="${id}" type="button">${t}</button> `;
-  if (it.kind === 'quote') ex.innerHTML = `<div class="small muted" style="margin-bottom:4px">報價有結果了？</div>${btn('fuQAccept', '客戶接受', 'btn-primary')}${btn('fuQReject', '客戶拒絕')}${btn('fuQStop', '對方已回覆，先停止提醒')}${it.step === 'exp' || it.step === 'expired' ? btn('fuQExtend', '有效期延長 30 天') : ''}<div id="fuRejectBox" class="hidden" style="margin-top:6px"><input id="fuRejectWhy" list="lostOptions" placeholder="為什麼沒成？（例：預算不足）"><button class="btn btn-sm" id="fuRejectOk" style="margin-top:6px">確定：報價拒絕、商機流失</button></div>`;
+  if (it.kind === 'quote') ex.innerHTML = `<div class="small muted" style="margin-bottom:4px">報價有結果了？</div>${btn('fuQAccept', '客戶接受', 'btn-primary')}${btn('fuQReject', '客戶拒絕')}${btn('fuQStop', '對方已回覆，先停止提醒')}${it.step === 'exp' || it.step === 'expired' ? btn('fuQExtend', '有效期延長 30 天') : ''}`;
   if (it.kind === 'payment') ex.innerHTML = btn('fuPaid', it.rec ? '✓ 已收到款項' : '✓ 已付款', 'btn-primary');
   if (it.kind === 'delivery') ex.innerHTML = `<label class="check-row"><input type="checkbox" id="fuShowcase" ${it.obj.showcase_ok ? 'checked' : ''}> 客戶同意當案例</label><label style="margin-top:6px">客戶回饋（會存到專案）</label><input id="fuFeedback" value="${esc(it.obj.feedback || '')}">`;
   if (it.kind === 'sample') ex.innerHTML = btn('fuSOk', '客戶確認樣品', 'btn-primary') + btn('fuSFix', '要修改（退回）');
@@ -5401,11 +5459,7 @@ function openFU(it){
   const done = async (msg) => { $('fuModal').classList.add('hidden'); toast(msg); renderDash(); };
   const stop = async (msg) => { await fuLog('停止'); await done(msg); };
   $('fuQAccept')?.addEventListener('click', async () => { try { await run(sb.from('quotes').update({ status: '接受' }).eq('id', it.ref)); await fuLog('完成', '客戶接受'); await loadMasters(); done('🎉 報價已改成接受，系統已建立專案'); } catch (e) { toast('⚠️ ' + e.message); } });
-  $('fuQReject')?.addEventListener('click', () => $('fuRejectBox').classList.remove('hidden'));
-  $('fuRejectOk')?.addEventListener('click', async () => { const why = $('fuRejectWhy').value.trim() || null;
-    try { await run(sb.from('quotes').update({ status: '拒絕' }).eq('id', it.ref));
-      if (it.deal_id) await run(sb.from('deals').update({ stage: '流失', lost_reason: why }).eq('id', it.deal_id));
-      await fuLog('完成', '客戶拒絕' + (why ? '：' + why : '')); await loadMasters(); done('已記錄：報價拒絕' + (it.deal_id ? '、商機流失（3 個月後會提醒你再問候）' : '')); } catch (e) { toast('⚠️ ' + e.message); } });
+  $('fuQReject')?.addEventListener('click', () => { $('fuModal').classList.add('hidden'); openRejectDialog(it.obj, 'fu'); });
   $('fuQStop')?.addEventListener('click', async () => { if (!$('fu_note').value.trim()) { toast('請在「做了什麼」寫一下對方怎麼回'); $('fu_note').focus(); return; } try { await fuActivity(); await stop('已停止這張報價的提醒；記得到商機更新下一步'); } catch (e) { toast('⚠️ ' + e.message); } });
   $('fuQExtend')?.addEventListener('click', async () => { const nv = addDays(it.obj.valid_until && it.obj.valid_until > today() ? it.obj.valid_until : today(), 30);
     try { await run(sb.from('quotes').update({ valid_until: nv }).eq('id', it.ref)); await fuLog('完成', '有效期延長到 ' + nv); done(`有效期已延長到 ${nv}`); } catch (e) { toast('⚠️ ' + e.message); } });
@@ -5490,7 +5544,7 @@ async function renderQuoteFU(){
   const t = fuAllThreads.find(x => x.kind === 'quote' && x.ref === q.id);
   if (!t) { box.innerHTML = '<div class="small muted">先按「儲存」，排程就會出來。</div>'; return; }
   const stopped = (t.logs || []).some(l => l.action === '停止'), it = fuItemOf(t);
-  box.innerHTML = `<div class="small muted" style="margin-bottom:6px">送出日 ${esc(t.base)}${q.valid_until ? `・有效期到 ${esc(q.valid_until)}` : ''}${stopped ? '・<b>已停止提醒</b>' : ''}</div>${fuScheduleHTML(t)}
+  box.innerHTML = `<div class="small muted" style="margin-bottom:6px">送出日 ${esc(t.base)}${q.valid_until ? `・有效期到 ${esc(q.valid_until)}` : ''}${stopped ? `・<b>已停止提醒</b>${(t.logs || []).find(l => l.action === '停止')?.note ? '（' + esc((t.logs || []).find(l => l.action === '停止').note) + '）' : ''}` : ''}</div>${fuScheduleHTML(t)}
     <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${it ? '<button class="btn btn-sm btn-primary" id="qFuOpen">現在跟進這一步</button>' : ''}<button class="btn btn-sm" id="qFuEarly">提早跟進（記一筆）</button></div>`;
   $('qFuOpen')?.addEventListener('click', () => openFU(it));
   $('qFuEarly').onclick = () => { const nx = fuStepStatus(t).find(r => ['待跟進','延後','預計'].includes(r.st)); if (!nx) { toast('排程都跑完了'); return; } openFU({ ...t, ...nx, due: nx.date }); };
