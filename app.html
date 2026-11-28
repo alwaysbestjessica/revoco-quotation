@@ -215,6 +215,7 @@ table.tasks input[type=checkbox]{width:22px;height:22px;min-height:0;margin-top:
 .cat-人脈{background:#A79FB8;color:#fff}
 .cat-陌生{background:#DDDCD6;color:#55554F}
 .cat-暫不考慮{background:#800020;color:#fff}
+.cat-合作夥伴{background:#6F9A9A;color:#fff}
 .chip.cc{display:inline-flex;align-items:center;gap:6px}
 .chip.cc i{width:10px;height:10px;border-radius:50%;display:inline-block}
 .chip.cc.active{background:var(--ink);border-color:var(--ink);color:#fff}
@@ -378,7 +379,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
 <!-- ===== 主畫面 ===== -->
 <div id="appView" class="hidden">
   <header>
-    <div class="brand">REVOCO <span style="font-size:10px;font-weight:400;opacity:.6" title="系統版本">v12.5</span></div>
+    <div class="brand">REVOCO <span style="font-size:10px;font-weight:400;opacity:.6" title="系統版本">v12.6</span></div>
     <nav class="tabs">
       <button class="tab" data-view="dash" data-g="home">總覽</button>
       <button class="tab" data-view="plan" data-g="sales">本週計畫</button>
@@ -893,7 +894,8 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
       <div><label>統一編號</label><input id="c_tax"></div>
       <div><label>負責公司</label><select id="c_company"><option>REVOCO</option><option>JULI</option></select></div>
       <div><label>產業</label><input id="c_industry"></div>
-      <div><label>狀態</label><select id="c_status"><option>潛在</option><option>開發中</option><option>往來中</option><option>沉睡</option></select></div>
+      <div><label>分類</label><select id="c_cat"></select></div>
+      <div style="grid-column:1/-1;margin-top:-6px"><div class="small muted" id="c_catHint"></div></div>
       <div style="grid-column:1/-1"><label>地址</label><input id="c_address"></div>
     </div>
     <h3 style="margin:16px 0 10px;font-size:14px">主要窗口</h3>
@@ -2110,8 +2112,11 @@ $('pdfBtn').onclick = () => printQuote(false);
 $('internalPdfBtn').onclick = () => printQuote(true);
 
 // ================= 客戶 =================
-const CATS = ['合作中','沉睡','開發中','人脈','潛在','陌生','暫不考慮'];
-const CAT_COLOR = { 合作中:'#8A9A86', 沉睡:'#A7C7E7', 開發中:'#F37021', 人脈:'#A79FB8', 潛在:'#D8C79A', 陌生:'#DDDCD6', 暫不考慮:'#800020' };
+const CATS = ['合作中','開發中','合作夥伴','沉睡','人脈','潛在','陌生','暫不考慮'];
+const CAT_COLOR = { 合作中:'#8A9A86', 沉睡:'#A7C7E7', 開發中:'#F37021', 合作夥伴:'#6F9A9A', 人脈:'#A79FB8', 潛在:'#D8C79A', 陌生:'#DDDCD6', 暫不考慮:'#800020' };
+const CAT_DESC = { 合作中:'一年內有成交的客戶：維繫關係、抓回購時間點', 開發中:'有商機在談，或已經聯絡、有回應', 合作夥伴:'行銷／公關／活動公司等「通路」：他們幫你帶品牌客戶，不是最終買家',
+  沉睡:'成交過，但超過一年沒下單：要喚醒', 人脈:'透過協會、BNI、朋友認識的公司，還沒有具體需求，以經營關係為主', 潛在:'符合目標客群、研究過，但還沒聯絡', 陌生:'只有名字，還沒研究、也沒聯絡', 暫不考慮:'不適合、或對方明確拒絕，先不經營' };
+const CAT_STATUS = { 合作中:'往來中', 合作夥伴:'往來中', 開發中:'開發中', 沉睡:'沉睡' };
 let custWins = {}, cFilter = '全部';
 async function loadCustWins(){
   try {
@@ -2122,6 +2127,10 @@ async function loadCustWins(){
   } catch (e) { custWins = {}; }
 }
 function custCat(c){
+  if (c.category && CATS.includes(c.category)) return c.category;   // 自己選的分類優先
+  return custCatAuto(c);
+}
+function custCatAuto(c){
   const w = custWins[c.id], yearAgo = addDays(today(), -365);
   if (w && w.last >= yearAgo) return '合作中';
   if (w || c.status === '沉睡') return '沉睡';
@@ -2215,7 +2224,10 @@ function openCustomer(id, cb){
   $('custModalTitle').textContent = id ? '編輯客戶' : '新客戶';
   $('c_name').value = c.name || (cb ? $('f_customer').value : ''); $('c_tax').value = c.tax_id || '';
   $('c_company').value = c.company_entity || (cb ? $('f_company').value : 'REVOCO'); $('c_industry').value = c.industry || '';
-  $('c_status').value = c.status || '潛在'; $('c_address').value = c.address || '';
+  $('c_address').value = c.address || '';
+  const auto = id ? custCatAuto(c) : '潛在';
+  $('c_cat').innerHTML = `<option value="">自動判斷（目前：${auto}）</option>` + CATS.map(k => `<option value="${k}">${k}</option>`).join('');
+  $('c_cat').value = c.category || ''; cCatHint();
   $('ct_name').value = ct.name || ''; $('ct_title').value = ct.title || ''; $('ct_phone').value = ct.phone || '';
   $('ct_email').value = ct.email || ''; $('ct_line').value = ct.line_id || '';
   $('custModal').dataset.contactId = ct.id || '';
@@ -2230,10 +2242,12 @@ $('newCustInlineBtn').onclick = () => openCustomer(null, c => { $('f_customer').
 $('custSaveBtn').onclick = async () => {
   const name = $('c_name').value.trim(); if (!name) { toast('請填公司名稱'); return; }
   const row = { name, tax_id:$('c_tax').value.trim() || null, company_entity:$('c_company').value, industry:$('c_industry').value.trim() || null,
-    status:$('c_status').value, address:$('c_address').value.trim() || null };
+    status: CAT_STATUS[$('c_cat').value] || (custEditing?.status || ($('c_cat').value ? '潛在' : '潛在')), category: $('c_cat').value || null, address:$('c_address').value.trim() || null };
   try {
-    const c = custEditing ? await run(sb.from('customers').update(row).eq('id', custEditing.id).select().single())
-                          : await run(sb.from('customers').insert(row).select().single());
+    const write = r => custEditing ? run(sb.from('customers').update(r).eq('id', custEditing.id).select().single()) : run(sb.from('customers').insert(r).select().single());
+    let c;
+    try { c = await write(row); }
+    catch (e) { if (!/category/i.test(e.message)) throw e; delete row.category; c = await write(row); toast('⚠️ 分類沒存到：要先執行 17 SQL（客戶分類）'); }
     const ctRow = { customer_id:c.id, name:$('ct_name').value.trim(), title:$('ct_title').value.trim() || null, phone:$('ct_phone').value.trim() || null,
       email:$('ct_email').value.trim() || null, line_id:$('ct_line').value.trim() || null, is_primary:true };
     const ctId = $('custModal').dataset.contactId;
@@ -2243,6 +2257,8 @@ $('custSaveBtn').onclick = async () => {
   } catch (e) { toast('⚠️ 儲存失敗：' + e.message); }
 };
 
+function cCatHint(){ const v = $('c_cat').value; $('c_catHint').innerHTML = v ? `<span class="cat cat-${v}">${v}</span>　${esc(CAT_DESC[v])}` : '空白＝系統依成交、商機、聯絡紀錄自動判斷。自己選了就以你選的為準。'; }
+$('c_cat').addEventListener('change', cCatHint);
 $('custDelBtn').onclick = async () => {
   const c = custEditing; if (!c) return;
   try {
