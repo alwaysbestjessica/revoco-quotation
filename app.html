@@ -302,6 +302,9 @@ table.cmp tr.click{cursor:pointer}table.cmp tr.click:hover td{background:var(--m
 .fusch .d{color:var(--quiet);font-size:13px}.fusch .now{font-weight:700}.fusch .past{color:var(--quiet);text-decoration:line-through}
 .fst{font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;white-space:nowrap;background:#EEEDE8;color:#666}
 .fst-待跟進{background:#FDE9DC;color:#9A4A12}.fst-已跟進,.fst-完成{background:#E3ECE5;color:#3E6B4C}.fst-延後{background:#E6EFF8;color:#3B5B95}
+.graphwrap{display:grid;grid-template-columns:1fr 300px;gap:12px}
+#cyBox{height:600px;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+@media (max-width:820px){.graphwrap{grid-template-columns:1fr}#cyBox{height:440px}}
 .paytbl{width:100%;border-collapse:collapse;font-size:14px}.paytbl td,.paytbl th{padding:6px;border-bottom:1px solid var(--line);text-align:left}.paytbl th{font-size:12px;color:var(--quiet)}
 .ocrbox{background:#F4F7F5;border:1px solid #CFDDD3;border-radius:10px;padding:10px 12px;margin-top:10px}
 .ocrrow{display:grid;grid-template-columns:26px 70px 1fr;gap:6px;align-items:center;margin:4px 0;font-size:14px}
@@ -379,7 +382,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
 <!-- ===== 主畫面 ===== -->
 <div id="appView" class="hidden">
   <header>
-    <div class="brand">REVOCO <span style="font-size:10px;font-weight:400;opacity:.6" title="系統版本">v12.6</span></div>
+    <div class="brand">REVOCO <span style="font-size:10px;font-weight:400;opacity:.6" title="系統版本">v13.1</span></div>
     <nav class="tabs">
       <button class="tab" data-view="dash" data-g="home">總覽</button>
       <button class="tab" data-view="plan" data-g="sales">本週計畫</button>
@@ -609,7 +612,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
 
     <!-- 客戶開發 -->
     <section id="prospectsView" class="hidden">
-      <div class="subtabs" id="pwSubtabs"><button id="pwTabPeople" data-sub="pwPeople" class="active">人脈</button><button id="pwTabWeek" data-sub="pwWeek">本週人脈清單</button><button id="pwTabStats" data-sub="pwStats">人脈分析</button><button id="pwTabCompanies" data-sub="pwCompanies">公司開發名單</button></div>
+      <div class="subtabs" id="pwSubtabs"><button id="pwTabPeople" data-sub="pwPeople" class="active">人脈</button><button id="pwTabWeek" data-sub="pwWeek">本週人脈清單</button><button id="pwTabGraph" data-sub="pwGraph">關係圖</button><button id="pwTabStats" data-sub="pwStats">人脈分析</button><button id="pwTabCompanies" data-sub="pwCompanies">公司開發名單</button></div>
       <div id="pwPeople">
         <div class="today" id="pwDue"></div>
         <div class="toolbar">
@@ -638,6 +641,29 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
         <div class="card" style="margin-top:14px"><h3>歷史清單</h3><div id="pwkHistory" class="hist"></div></div>
         <div class="card"><h3>聯絡節奏</h3><div id="pwkCadence"></div>
           <p class="small muted" style="margin:6px 0 0">天數＝上次聯絡後隔多久要再聯絡。「交換名片」不排固定節奏，每週最多挑幾位半年以上沒聯絡、有線索或同圈子的人順手打招呼。</p></div>
+      </div>
+      <div id="pwGraph" class="hidden">
+        <div class="toolbar" style="align-items:center;flex-wrap:wrap">
+          <input id="gSearch" list="gSearchList" placeholder="搜尋人、公司、組織、商機" style="max-width:260px">
+          <select id="gOrg" style="width:auto"></select>
+          <label class="check-row small"><input type="checkbox" id="gfContact" checked> 人</label>
+          <label class="check-row small"><input type="checkbox" id="gfCustomer" checked> 公司</label>
+          <label class="check-row small"><input type="checkbox" id="gfOrg" checked> 組織</label>
+          <label class="check-row small"><input type="checkbox" id="gfDeal" checked> 商機</label>
+          <label class="check-row small"><input type="checkbox" id="gfConfirmed"> 只看已確認</label>
+          <label class="check-row small"><input type="checkbox" id="gfMe"> 顯示我和每個人的連線</label>
+          <span class="grow"></span>
+          <button class="btn btn-sm" id="gRelayout">重新排列</button><button class="btn btn-sm" id="gReset">全部顯示</button>
+        </div>
+        <div class="small muted" id="gStats" style="margin-bottom:6px"></div>
+        <div class="graphwrap"><div id="cyBox"></div><div class="card" id="gDetail" style="margin:0"></div></div>
+        <div class="small muted" style="margin:8px 0">圖例：★ 你　● 人（顏色＝關係強度：綠 強連結、藍 弱連結、黃 點頭之交、灰 交換名片）　▭ 公司　⬢ 組織　◆ 商機（綠＝成交）｜實線＝已確認、虛線＝待確認、點線＝過去任職、紫色箭頭＝介紹</div>
+        <div class="card"><h3>商機路徑搜尋：我要怎麼認識這家公司／這個人？</h3>
+          <div class="grid g4"><div style="grid-column:span 2"><label>目標</label><input id="gTarget" list="gTargetList" placeholder="例：公司｜霸北"></div>
+            <div><label>最多幾層</label><select id="gHops"><option value="2">2 層</option><option value="3" selected>3 層</option><option value="4">4 層</option></select></div>
+            <div><label>&nbsp;</label><button class="btn btn-primary" id="gFind">找路徑</button></div></div>
+          <label class="check-row small" style="margin-top:6px"><input type="checkbox" id="gPending"> 包含「待確認」的連線（會標出來，請先確認，不要當成事實）</label>
+          <div id="gPaths" style="margin-top:10px"></div></div>
       </div>
       <div id="pwStats" class="hidden"></div>
       <div id="pwCompanies" class="hidden">
@@ -692,8 +718,9 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
       </div>
       <div class="grid g2">
         <div class="card"><h3>商機</h3><div id="pfDeals" class="hist"></div></div>
-        <div class="card"><h3>人脈網絡</h3><div id="pfNet" class="hist"></div></div>
+        <div class="card"><h3>人脈網絡</h3><div class="small muted">任職經歷、組織、關係、介紹</div><div id="pfNet"></div></div>
       </div>
+      <div class="card"><h3>經營策略卡</h3><div id="pfStrategy"></div></div>
       <div class="card"><h3>AI 分析</h3><div id="pfAI" class="hist"></div>
         <button class="btn btn-sm" id="pfExportAI" style="margin-top:8px">匯出這個人給 Claude 寫策略</button>
       </div>
@@ -1032,6 +1059,8 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
       <div><label>窗口（公司的人＋人脈裡還沒有公司的人）</label><select id="d_contact"><option value="">—</option></select></div>
       <div><label>負責公司</label><select id="d_company"><option>REVOCO</option><option>JULI</option></select></div>
       <div><label>階段</label><select id="d_stage"></select></div>
+      <div><label>來源</label><select id="d_source"><option value="">（不填）</option><option>BNI</option><option>協會／商會</option><option>展覽</option><option>轉介紹</option><option>開發信</option><option>社群</option><option>朋友</option><option>舊客戶</option><option>其他</option></select></div>
+      <div><label>來自哪一次介紹</label><select id="d_intro"><option value="">—</option></select></div>
       <div><label>預估金額 NT$</label><input id="d_value" type="number"></div>
       <div><label>成交機率 %</label><input id="d_prob" type="number" min="0" max="100" placeholder="例：50"></div>
       <div><label>用途／場合</label><input id="d_occasion" placeholder="尾牙、股東會、展覽…"></div>
@@ -1369,6 +1398,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
       <div><label>網站</label><input id="pm_website"></div>
       <div style="grid-column:1/-1"><label>地址</label><input id="pm_address"></div>
       <div><label>認識場合</label><input id="pm_met" placeholder="例：2026 台北禮品展、朋友聚會"></div>
+      <div><label>來源</label><select id="pm_source"><option value="">（不填）</option><option>BNI</option><option>協會／商會</option><option>展覽</option><option>轉介紹</option><option>開發信</option><option>社群</option><option>朋友</option><option>舊客戶</option><option>其他</option></select></div>
       <div><label>認識日期</label><input id="pm_metdate" type="date"></div>
       <div><label>介紹人</label><input id="pm_intro" list="peopleOptions" placeholder="系統裡的人，或直接打名字"></div>
       <div style="grid-column:span 2"><label>關係標籤（用逗號分隔）</label><input id="pm_tags" placeholder="例：行銷公關, 可轉介紹, 同鄉"></div>
@@ -1397,6 +1427,10 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
 </div>
 <datalist id="peopleOptions"></datalist>
 <datalist id="supplierOptions"></datalist>
+<datalist id="relTargets"></datalist>
+<datalist id="gSearchList"></datalist>
+<datalist id="gTargetList"></datalist>
+<datalist id="peopleNames"></datalist>
 
 <!-- 名片辨識結果（人脈檔案） -->
 <div class="modal-bg hidden" id="ocrModal">
@@ -1455,7 +1489,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
 <!-- 人脈圈管理 -->
 <div class="modal-bg hidden" id="circleModal">
   <div class="modal">
-    <h3>人脈圈</h3>
+    <h3>人脈圈／組織</h3>
     <p class="small muted" style="margin-top:0">像資料夾一樣分類，例如 BNI、永續協會、大學同學。一個人可以在好幾個圈。刪除圈子不會刪掉人。</p>
     <div id="circleList"></div>
     <div class="grid g2" style="margin-top:10px"><div><label>新增人脈圈</label><input id="circleNew" placeholder="例：BNI 富邦分會"></div><div><label>&nbsp;</label><button class="btn btn-primary" id="circleAdd">＋ 新增</button></div></div>
@@ -2996,12 +3030,21 @@ function fillDealContacts(sel){
   else { const m = free.find(x => name && normName(x.company_name_raw) === normName(name)); if (m) $('d_contact').value = m.id; }
   $('d_custHint').textContent = !name ? '' : c ? '' : '新公司：儲存時會自動新增到「客戶」，狀態是「潛在」（還不是正式客戶）。';
 }
+async function fillDealIntros(sel){
+  await loadRelData();
+  const kid = $('d_contact').value, c = custByName($('d_customer').value.trim());
+  const list = introAll.filter(i => (kid && i.introduced_contact_id === kid) || (c && i.introduced_customer_id === c.id) || i.id === sel);
+  $('d_intro').innerHTML = '<option value="">—</option>' + list.map(i => `<option value="${i.id}">${esc((i.introducer_id ? personById(i.introducer_id)?.name : i.introducer_name) || '')} 介紹 ${esc(personById(i.introduced_contact_id)?.name || '')}${i.intro_date ? '（' + esc(i.intro_date) + '）' : ''}</option>`).join('');
+  $('d_intro').value = sel && list.some(i => i.id === sel) ? sel : '';
+  if (!sel && list.length && !$('d_source').value) $('d_source').value = '轉介紹';
+}
+$('d_contact').addEventListener('change', () => fillDealIntros($('d_intro').value));
 $('d_contact').addEventListener('change', () => {   // 選了人脈裡的人，公司欄還空著就帶入他名片上的公司
   const k = contacts.find(x => x.id === $('d_contact').value);
   if (k && !$('d_customer').value.trim()) { $('d_customer').value = personCompany(k) || ''; fillDealContacts(k.id); }
 });
 const DF = { title:'d_title', company_entity:'d_company', stage:'d_stage', est_value:'d_value', probability:'d_prob', occasion:'d_occasion',
-  quantity:'d_qty', needed_by:'d_needed', next_follow_up:'d_follow', next_step:'d_next', requirement:'d_req', lost_reason:'d_lost' };
+  quantity:'d_qty', needed_by:'d_needed', next_follow_up:'d_follow', next_step:'d_next', requirement:'d_req', lost_reason:'d_lost', source:'d_source' };
 function openDeal(id, preset = {}){
   dealEditing = id ? deals.find(d => d.id === id) : null;
   if (id && !dealEditing) { toast('找不到這個商機'); return; }
@@ -3016,6 +3059,7 @@ function openDeal(id, preset = {}){
   $('dl_date').value = today(); $('dl_summary').value = '';
   $('dealModal').classList.remove('hidden');
   $('ds_sent').value = today(); $('ds_item').value = ''; $('ds_to').value = '';
+  fillDealIntros(d.introduction_id);
   if (id) { loadDealQuotes(id); loadDealTimeline(id); loadDealSamples(id); } else $('d_title').focus();
 }
 $('dNewBtn').onclick = () => openDeal(null);
@@ -3032,7 +3076,7 @@ async function saveDeal(silent){
   }
   const k = contacts.find(x => x.id === $('d_contact').value);
   if (k && !k.customer_id) { try { await run(sb.from('contacts').update({ customer_id: c.id }).eq('id', k.id)); k.customer_id = c.id; made += `，${k.name} 已連到這家公司`; } catch {} }
-  const row = { customer_id:c.id, contact_id:$('d_contact').value || null };
+  const row = { customer_id:c.id, contact_id:$('d_contact').value || null, introduction_id: $('d_intro').value || null };
   for (const [k, el] of Object.entries(DF)) {
     const v = $(el).value.trim();
     row[k] = ['est_value','probability','quantity'].includes(k) ? numOrNull(v) : (v || null);
@@ -3040,8 +3084,8 @@ async function saveDeal(silent){
   row.title = title;
   if (row.stage !== '流失') row.lost_reason = row.lost_reason || null;
   try {
-    const d = dealEditing ? await run(sb.from('deals').update(row).eq('id', dealEditing.id).select().single())
-                          : await run(sb.from('deals').insert(row).select().single());
+    const wr = r => dealEditing ? run(sb.from('deals').update(r).eq('id', dealEditing.id).select().single()) : run(sb.from('deals').insert(r).select().single());
+    let d; try { d = await wr(row); } catch (e) { if (!/source|introduction_id/.test(e.message)) throw e; delete row.source; delete row.introduction_id; d = await wr(row); toast('⚠️ 來源沒存到：要先執行 18 SQL'); }
     await loadMasters(); dealEditing = deals.find(x => x.id === d.id);
     if (!silent || made) toast('✅ 商機已儲存' + made);
     return dealEditing;
@@ -3253,7 +3297,7 @@ $('jlAddBtn').onclick = async () => {
 // ================= 備份與還原 =================
 const BACKUP_TABLES = [['customers','客戶'],['suppliers','工廠'],['contacts','窗口'],['products','產品'],['deals','商機'],['quotes','報價'],
   ['quote_items','報價品項'],['quote_fees','報價費用'],['projects','專案'],['project_tasks','專案細項'],['activities','聯絡紀錄'],
-  ['samples','樣品'],['payments','收付款'],['files','檔案'],['weekly_plans','每週計畫'],['app_settings','設定'],['ai_insights','AI分析'],['playbook_docs','Playbook文件'],['playbook_versions','Playbook版本'],['playbook_links','Playbook連結'],['supplier_quotes','工廠報價'],['sq_uploads','報價截圖紀錄'],['people_circles','人脈圈'],['people_weekly_plans','每週人脈清單'],['follow_ups','跟進紀錄']];
+  ['samples','樣品'],['payments','收付款'],['files','檔案'],['weekly_plans','每週計畫'],['app_settings','設定'],['ai_insights','AI分析'],['playbook_docs','Playbook文件'],['playbook_versions','Playbook版本'],['playbook_links','Playbook連結'],['supplier_quotes','工廠報價'],['sq_uploads','報價截圖紀錄'],['people_circles','人脈圈'],['people_weekly_plans','每週人脈清單'],['follow_ups','跟進紀錄'],['contact_affiliations','任職與組織角色'],['relationships','人脈關係'],['introductions','介紹事件']];
 const PKEY = { weekly_plans:'week_start', app_settings:'key', people_weekly_plans:'week_start' };
 let pendingBackup = null;
 async function fetchAll(t){
@@ -4541,10 +4585,11 @@ let pwSub = 'pwPeople';
 function showPwSub(id){
   pwSub = id;
   document.querySelectorAll('#pwSubtabs button').forEach(b => b.classList.toggle('active', b.dataset.sub === id));
-  ['pwPeople','pwWeek','pwStats','pwCompanies'].forEach(x => $(x).classList.toggle('hidden', x !== id));
+  ['pwPeople','pwWeek','pwGraph','pwStats','pwCompanies'].forEach(x => $(x).classList.toggle('hidden', x !== id));
   if (id === 'pwPeople') renderPeople();
   if (id === 'pwWeek') renderPeopleWeek();
   if (id === 'pwStats') renderPeopleStats();
+  if (id === 'pwGraph') renderGraph();
 }
 document.querySelectorAll('#pwSubtabs button').forEach(b => b.onclick = () => showPwSub(b.dataset.sub));
 $('pwSearch').addEventListener('input', () => renderPeopleList());
@@ -4594,7 +4639,7 @@ function renderPeopleList(){
 
 // ---------- 新增／編輯 ----------
 const PMF = { name:'pm_name', title:'pm_title', department:'pm_dept', company_name_raw:'pm_company_raw', relation_status:'pm_status', phone:'pm_phone', email:'pm_email', line_id:'pm_line', wechat_id:'pm_wechat',
-  met_context:'pm_met', met_date:'pm_metdate', talked_about:'pm_talked', interests:'pm_interests', collab_leads:'pm_collab', referral_leads:'pm_referral', next_action:'pm_action', next_contact_date:'pm_next', notes:'pm_notes', strength:'pm_strength', stage:'pm_stage', mobile:'pm_mobile', fax:'pm_fax', address:'pm_address', website:'pm_website' };
+  met_context:'pm_met', met_date:'pm_metdate', talked_about:'pm_talked', interests:'pm_interests', collab_leads:'pm_collab', referral_leads:'pm_referral', next_action:'pm_action', next_contact_date:'pm_next', notes:'pm_notes', strength:'pm_strength', stage:'pm_stage', mobile:'pm_mobile', fax:'pm_fax', address:'pm_address', website:'pm_website', source:'pm_source' };
 let pmCircles = new Set();
 function renderPmCircles(){
   $('pm_circles').innerHTML = (pplCircles.map(c => `<button type="button" class="chip ${pmCircles.has(c.id) ? 'active' : ''}" data-c="${c.id}"><span class="cdot" style="background:${esc(c.color)}"></span>${esc(c.name)}</button>`).join('') || '<span class="small muted">還沒有人脈圈</span>') + ' <button type="button" class="chip" id="pm_circleMgr">＋ 管理人脈圈</button>';
@@ -4692,11 +4737,11 @@ $('pm_save').onclick = async () => {
   try {
     let k;
     if (pmEditing) {
-      k = await run(sb.from('contacts').update(row).eq('id', pmEditing.id).select().single());
+      try { k = await run(sb.from('contacts').update(row).eq('id', pmEditing.id).select().single()); } catch (e) { if (!/source/.test(e.message)) throw e; delete row.source; k = await run(sb.from('contacts').update(row).eq('id', pmEditing.id).select().single()); toast('⚠️ 來源沒存到：要先執行 18 SQL'); }
     } else {
       row.is_primary = row.customer_id ? !contacts.some(x => x.customer_id === row.customer_id && x.is_primary) : false;
       if (pmOcrText) row.card_text = pmOcrText;
-      k = await run(sb.from('contacts').insert(row).select().single());
+      try { k = await run(sb.from('contacts').insert(row).select().single()); } catch (e) { if (!/source/.test(e.message)) throw e; delete row.source; k = await run(sb.from('contacts').insert(row).select().single()); }
       const cards = await uploadCards(k.id, [[$('pm_front').files[0], 'front'], [$('pm_back').files[0], 'back']]);
       if (cards.length) k = await run(sb.from('contacts').update({ card_images: cards }).eq('id', k.id).select().single());
     }
@@ -4729,7 +4774,7 @@ async function mergeIntoExisting(id, row){
 async function openPerson(id){
   if (!personById(id)) await loadMasters();
   pwPerson = personById(id); if (!pwPerson) { toast('找不到這個人'); return; }
-  renderPersonHead(); renderPersonInfo(); renderPersonCards(); loadPersonTimeline(); renderPersonDeals(); renderPersonNet(); loadPersonAI();
+  renderPersonHead(); renderPersonInfo(); renderPersonCards(); loadPersonTimeline(); renderPersonDeals(); renderPersonNet(); loadPersonAI(); renderStrategyCard();
   $('pl_date').value = today(); $('pl_summary').value = ''; $('pl_action').value = pwPerson.next_action || ''; $('pl_next').value = ''; $('pl_outcome').value = '';
   plHint();
   if ($('personView').classList.contains('hidden')) await switchView('person');
@@ -4823,15 +4868,6 @@ function renderPersonDeals(){
     : '<div class="muted small">還沒有商機。聊到具體需求時按上方「有需求 → 建立商機」，商機會連回這個人，關係狀態不會被改掉。</div>';
   $('pfDeals').querySelectorAll('[data-d]').forEach(el => el.onclick = () => openDeal(el.dataset.d));
 }
-function renderPersonNet(){
-  const k = pwPerson, intro = personById(k.introducer_id), brought = contacts.filter(x => x.introducer_id === k.id);
-  const same = k.customer_id ? contacts.filter(x => x.customer_id === k.customer_id && x.id !== k.id) : [];
-  const line = x => `<div class="hl" data-p="${x.id}"><span><b>${esc(x.name)}</b>　<span class="muted">${esc([x.title, personCompany(x)].filter(Boolean).join('・'))}</span></span><span class="rs rs-${x.relation_status || '待整理'}">${x.relation_status || '待整理'}</span></div>`;
-  $('pfNet').innerHTML = `<div class="small muted">介紹人</div>${intro ? line(intro) : `<div class="small">${esc(k.introducer_name || '—')}</div>`}
-    <div class="small muted" style="margin-top:10px">他介紹的人（${brought.length}）</div>${brought.map(line).join('') || '<div class="small">—</div>'}
-    ${same.length ? `<div class="small muted" style="margin-top:10px">同公司的人（${same.length}）</div>${same.map(line).join('')}` : ''}`;
-  $('pfNet').querySelectorAll('[data-p]').forEach(el => el.onclick = () => openPerson(el.dataset.p));
-}
 async function loadPersonAI(){
   try { const rs = (await run(sb.from('ai_insights').select('*').eq('contact_id', pwPerson.id))).filter(r => !r.archived);
     $('pfAI').innerHTML = rs.length ? rs.map(r => `<div class="hl" data-ai="${r.id}"><span><span class="mtag">${AI_MODULES[r.module]?.name || r.module}</span><b>${esc(r.title)}</b></span><span class="muted">${esc(r.analysis_date || '')}</span></div>`).join('') : '<div class="muted small">還沒有針對這個人的 AI 分析（之後可以把人脈資料匯出給 GPT，結果會掛在這裡）。</div>';
@@ -4905,12 +4941,14 @@ function openCircleModal(after){ circleAfter = after || null; renderCircleList()
 function renderCircleList(){
   if (pplMetaErr) { $('circleList').innerHTML = `<div class="small" style="color:var(--red)">${pplMetaErr}</div>`; return; }
   $('circleList').innerHTML = pplCircles.map(c => `<div class="crow" data-id="${c.id}">
-      <div><input data-k="name" value="${esc(c.name)}" style="margin-bottom:6px"><div class="swatches">${CIRCLE_COLORS.map(col => `<button type="button" data-col="${col}" class="${col === c.color ? 'on' : ''}" style="background:${col}" title="${col}"></button>`).join('')}</div></div>
+      <div><input data-k="name" value="${esc(c.name)}" style="margin-bottom:6px"><div style="display:flex;gap:6px;margin-bottom:6px"><select data-k="kind" style="width:auto;min-height:32px">${ORG_KINDS.map(t => `<option ${t === (c.kind || '社團') ? 'selected' : ''}>${t}</option>`).join('')}</select><input data-k="website" value="${esc(c.website || '')}" placeholder="網站（可空白）" style="min-height:32px;padding:4px 8px"><input data-k="meeting_info" value="${esc(c.meeting_info || '')}" placeholder="聚會時間，例：每週四早上" style="min-height:32px;padding:4px 8px"></div><div class="swatches">${CIRCLE_COLORS.map(col => `<button type="button" data-col="${col}" class="${col === c.color ? 'on' : ''}" style="background:${col}" title="${col}"></button>`).join('')}</div></div>
       <div style="text-align:right"><div class="small muted">${contacts.filter(k => asTags(k.circles).includes(c.id)).length} 人</div><button class="btn btn-sm" data-del style="margin-top:6px">刪除</button></div></div>`).join('') || '<div class="small muted">還沒有人脈圈，在下面新增第一個。</div>';
   $('circleList').querySelectorAll('.crow').forEach(row => {
     const c = circleById(row.dataset.id);
     row.querySelector('[data-k=name]').onchange = async e => { const v = e.target.value.trim(); if (!v) { e.target.value = c.name; return; }
       try { await run(sb.from('people_circles').update({ name: v }).eq('id', c.id)); c.name = v; toast('已改名'); circleChanged(); } catch (err) { toast('⚠️ ' + (/duplicate|unique/i.test(err.message) ? '已經有同名的人脈圈' : err.message)); e.target.value = c.name; } };
+    row.querySelectorAll('[data-k=kind],[data-k=website],[data-k=meeting_info]').forEach(inp => inp.onchange = async () => { const f = inp.dataset.k, v = inp.value.trim() || null;
+      try { await run(sb.from('people_circles').update({ [f]: v }).eq('id', c.id)); c[f] = v; toast('已儲存'); } catch (err) { toast(/kind|website|meeting/.test(err.message) ? '⚠️ 要先執行 18 SQL 才能存組織資料' : '⚠️ ' + err.message); } });
     row.querySelectorAll('[data-col]').forEach(b => b.onclick = async () => {
       try { await run(sb.from('people_circles').update({ color: b.dataset.col }).eq('id', c.id)); c.color = b.dataset.col; renderCircleList(); circleChanged(); } catch (err) { toast('⚠️ ' + err.message); } });
     row.querySelector('[data-del]').onclick = async () => {
@@ -5257,6 +5295,7 @@ async function renderPeopleStats(){
         ${unsorted.length ? `<p class="small" style="margin-top:10px">另有 <b>${unsorted.length}</b> 位「待整理」還沒分關係強度，<a href="#" id="psUnsorted">去整理 →</a></p>` : ''}</div>
     </div>`;
   box.querySelectorAll('[data-p]').forEach(el => el.onclick = () => openPerson(el.dataset.p));
+  renderSourceStats(box);
   $('psUnsorted')?.addEventListener('click', e => { e.preventDefault(); pwFilter = '待整理'; pwStrength = '未分'; pwCircle = ''; showPwSub('pwPeople'); });
 }
 
@@ -5794,6 +5833,391 @@ async function checkNewVersion(){
 }
 setTimeout(checkNewVersion, 3000); setInterval(checkNewVersion, 30 * 60 * 1000);
 
+// ================= 智慧人脈：任職經歷、組織、關係、介紹、來源效益 =================
+const REL_TYPES = ['認識','朋友','同事','前同事','主管／部屬','同學','家人','客戶','供應商','合作夥伴','社團夥伴','其他'];
+const SOURCES = ['BNI','協會／商會','展覽','轉介紹','開發信','社群','朋友','舊客戶','其他'];
+const ORG_KINDS = ['社團','協會','商會','BNI','學校','政府／公部門','其他'];
+const INTRO_OUT = ['待跟進','已見面','有商機','已成交','沒下文'];
+const NODE_LABEL = { contact:'人', customer:'公司', org:'組織', deal:'商機' };
+let relAll = [], introAll = [], affAll = [], relLoadedAt = 0, relErr = '';
+async function loadRelData(force){
+  if (!force && Date.now() - relLoadedAt < 10000) return;
+  try { [relAll, introAll, affAll] = await Promise.all([run(sb.from('relationships').select('*')), run(sb.from('introductions').select('*')), run(sb.from('contact_affiliations').select('*'))]); relErr = ''; }
+  catch (e) { relAll = []; introAll = []; affAll = []; relErr = '需要先執行 18 SQL（智慧人脈）'; }
+  relLoadedAt = Date.now();
+}
+const nodeName = (type, id) => type === 'contact' ? (personById(id)?.name || '（已刪除的人）') : type === 'customer' ? (custById(id)?.name || '（已刪除的公司）') : type === 'org' ? (circleById(id)?.name || '（已刪除的組織）') : (deals.find(d => d.id === id)?.title || '（已刪除的商機）');
+// 「對象」輸入框：人｜王小明（綠點設計）、公司｜霸北、組織｜BNI、商機｜…
+function relTargetOptions(exceptId){
+  const opts = [];
+  contacts.filter(k => k.id !== exceptId).forEach(k => opts.push([`人｜${k.name}${personCompany(k) ? '（' + personCompany(k) + '）' : ''}`, 'contact', k.id]));
+  customers.forEach(c => opts.push([`公司｜${c.name}`, 'customer', c.id]));
+  pplCircles.forEach(c => opts.push([`組織｜${c.name}`, 'org', c.id]));
+  deals.filter(d => !['流失'].includes(d.stage)).forEach(d => opts.push([`商機｜${d.title}`, 'deal', d.id]));
+  return opts;
+}
+let relOpts = [];
+const findTarget = v => relOpts.find(o => o[0] === v.trim()) || null;
+
+async function renderPersonNet(){
+  const k = pwPerson; if (!k) return;
+  const box = $('pfNet'); box.innerHTML = '<div class="small muted">載入中…</div>';
+  await Promise.all([loadRelData(true), loadPeopleMeta()]);
+  if (relErr) { renderPersonNetLegacy(); box.insertAdjacentHTML('beforeend', `<div class="small muted" style="margin-top:8px">${relErr}：任職經歷、組織角色、關係、介紹事件</div>`); return; }
+  relOpts = relTargetOptions(k.id);
+  $('relTargets').innerHTML = relOpts.map(o => `<option value="${esc(o[0])}">`).join('');
+  $('peopleNames').innerHTML = contacts.filter(x => x.id !== k.id).map(x => `<option value="${esc(x.name + (personCompany(x) ? '（' + personCompany(x) + '）' : ''))}">`).join('');
+  const myAff = affAll.filter(a => a.contact_id === k.id);
+  const jobs = myAff.filter(a => !a.org_id).sort((a, b) => String(b.start_date || '').localeCompare(String(a.start_date || '')));
+  const rels = relAll.filter(r => (r.from_type === 'contact' && r.from_id === k.id) || (r.to_type === 'contact' && r.to_id === k.id));
+  const introIn = introAll.filter(i => i.introduced_contact_id === k.id), introOut = introAll.filter(i => i.introducer_id === k.id);
+  const sec = (t, body, btn) => `<div style="margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:center"><b class="small">${t}</b>${btn || ''}</div>${body}</div>`;
+  const per = (id, name) => id ? `<a href="#" data-p="${id}">${esc(personById(id)?.name || name || '')}</a>` : esc(name || '');
+  // 任職經歷
+  const jobsHTML = `<div class="hl"><span><b>${esc(k.title || '（職稱）')}</b>・${esc(personCompany(k) || '（沒有公司）')}</span><span class="sg">現職</span></div>`
+    + jobs.map(a => `<div class="hl"><span>${esc(a.title || '')}${a.title ? '・' : ''}${esc(a.customer_id ? (custById(a.customer_id)?.name || '') : a.company_name_raw || '')}<span class="small muted">　${esc(a.start_date || '?')} – ${a.is_current ? '現在' : esc(a.end_date || '?')}</span></span><button class="btn btn-sm" data-delaff="${a.id}">刪</button></div>`).join('');
+  // 組織
+  const orgHTML = asTags(k.circles).map(cid => { const c = circleById(cid); if (!c) return ''; const a = myAff.find(x => x.org_id === cid);
+    return `<div class="hl"><span><span class="cdot" style="background:${esc(c.color)}"></span><b>${esc(c.name)}</b> <span class="small muted">${esc(c.kind || '')}</span></span><span style="display:flex;gap:6px"><input data-orgrole="${cid}" value="${esc(a?.title || '')}" placeholder="角色：會員、會長…" style="width:130px;min-height:32px;padding:4px 8px"><input type="date" data-orgsince="${cid}" value="${esc(a?.start_date || '')}" style="width:140px;min-height:32px;padding:4px 8px" title="加入日期"></span></div>`; }).join('') || '<div class="small muted">還沒加入任何組織（在「編輯資料」的人脈圈勾選，或按右邊加入）</div>';
+  // 關係
+  const relHTML = rels.map(r => { const mine = r.from_type === 'contact' && r.from_id === k.id; const ot = mine ? r.to_type : r.from_type, oid = mine ? r.to_id : r.from_id;
+      const arrow = !r.directed ? '↔' : mine ? '→' : '←';
+      return `<div class="hl"><span><span class="sg" style="${r.status === '待確認' ? 'border:1px dashed #999;background:none' : ''}">${esc(r.status)}</span> ${arrow} <span class="small muted">${NODE_LABEL[ot]}</span> ${ot === 'contact' ? per(oid) : esc(nodeName(ot, oid))}・${esc(r.rel_type)}${r.source ? `<span class="small muted">　來源：${esc(r.source)}</span>` : ''}${r.since_date ? `<span class="small muted">　${esc(r.since_date)}起</span>` : ''}${r.note ? `<div class="small muted">${esc(r.note)}</div>` : ''}</span><span style="white-space:nowrap">${r.status === '待確認' ? `<button class="btn btn-sm" data-okrel="${r.id}">已確認</button> ` : ''}<button class="btn btn-sm" data-delrel="${r.id}">刪</button></span></div>`; }).join('') || '<div class="small muted">還沒有記錄關係</div>';
+  // 介紹
+  const introRow = (i, who) => `<div class="hl"><span>${who}${i.intro_date ? `<span class="small muted">　${esc(i.intro_date)}</span>` : ''}${i.purpose ? `<div class="small muted">${esc(i.purpose)}</div>` : ''}${i.deal_id ? `<div class="small">商機：${esc(nodeName('deal', i.deal_id))}</div>` : ''}</span><select data-introout="${i.id}" style="width:auto;min-height:32px">${INTRO_OUT.map(o => `<option ${o === i.outcome ? 'selected' : ''}>${o}</option>`).join('')}</select></div>`;
+  const introHTML = `<div class="small muted">誰介紹他（${introIn.length}）</div>` + (introIn.map(i => introRow(i, `介紹人：${per(i.introducer_id, i.introducer_name)}${i.to_contact_id ? `　介紹給 ${per(i.to_contact_id)}` : ''}`)).join('') || '<div class="small">—</div>')
+    + `<div class="small muted" style="margin-top:8px">他介紹了誰（${introOut.length}）</div>` + (introOut.map(i => introRow(i, `${per(i.introduced_contact_id)}${i.introduced_customer_id ? '・' + esc(nodeName('customer', i.introduced_customer_id)) : ''}`)).join('') || '<div class="small">—</div>');
+  const same = k.customer_id ? contacts.filter(x => x.customer_id === k.customer_id && x.id !== k.id) : [];
+  box.innerHTML = sec('任職經歷', jobsHTML, '<span><button class="btn btn-sm" id="nfJobAdd">＋ 經歷</button> <button class="btn btn-sm" id="nfJobChange">換工作</button></span>')
+    + `<div id="nfJobForm" class="hidden grid g2" style="margin-top:6px;background:#F7F6F2;padding:8px;border-radius:8px"><div><label>公司</label><input id="nf_jcomp" list="customerOptions"></div><div><label>職稱</label><input id="nf_jtitle"></div><div><label>開始</label><input id="nf_jstart" type="date"></div><div><label>結束（空白＝現在）</label><input id="nf_jend" type="date"></div><div style="grid-column:1/-1"><button class="btn btn-sm btn-primary" id="nf_jsave"></button> <button class="btn btn-sm" id="nf_jcancel">取消</button> <span class="small muted" id="nf_jhint"></span></div></div>`
+    + sec('組織', orgHTML, `<select id="nfOrgAdd" style="width:auto;min-height:32px"><option value="">＋ 加入組織</option>${pplCircles.filter(c => !asTags(k.circles).includes(c.id)).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>`)
+    + sec('關係', relHTML, '<button class="btn btn-sm" id="nfRelAdd">＋ 關係</button>')
+    + `<div id="nfRelForm" class="hidden grid g2" style="margin-top:6px;background:#F7F6F2;padding:8px;border-radius:8px"><div style="grid-column:1/-1"><label>對象（打字找人、公司、組織、商機）</label><input id="nf_rto" list="relTargets" placeholder="例：人｜王小明"></div><div><label>關係</label><select id="nf_rtype">${REL_TYPES.map(t => `<option>${t}</option>`).join('')}</select></div><div><label>方向</label><select id="nf_rdir"><option value="both">雙向</option><option value="out">${esc(k.name)} → 對方</option><option value="in">對方 → ${esc(k.name)}</option></select></div><div><label>確認狀態</label><select id="nf_rstatus"><option>待確認</option><option>已確認</option></select></div><div><label>來源（怎麼知道的）</label><input id="nf_rsource" placeholder="例：本人說、朋友說、LinkedIn"></div><div><label>從什麼時候</label><input id="nf_rsince" type="date"></div><div><label>備註</label><input id="nf_rnote"></div><div style="grid-column:1/-1"><button class="btn btn-sm btn-primary" id="nf_rsave">儲存關係</button> <button class="btn btn-sm" id="nf_rcancel">取消</button> <span class="small muted">不確定的就選「待確認」，系統不會把它當成事實</span></div></div>`
+    + sec('介紹', introHTML, '<button class="btn btn-sm" id="nfIntroAdd">＋ 記錄介紹</button>')
+    + `<div id="nfIntroForm" class="hidden grid g2" style="margin-top:6px;background:#F7F6F2;padding:8px;border-radius:8px"><div><label>哪一種</label><select id="nf_imode"><option value="in">誰介紹 ${esc(k.name)} 給我</option><option value="out">${esc(k.name)} 介紹別人給我</option></select></div><div><label id="nf_iwholbl">介紹人</label><input id="nf_iwho" list="peopleNames" placeholder="打字找人；不在人脈裡就直接打名字"></div><div><label>日期</label><input id="nf_idate" type="date"></div><div><label>結果</label><select id="nf_iout">${INTRO_OUT.map(o => `<option>${o}</option>`).join('')}</select></div><div style="grid-column:1/-1"><label>目的／介紹時說了什麼</label><input id="nf_ipurpose"></div><div style="grid-column:1/-1"><button class="btn btn-sm btn-primary" id="nf_isave">儲存介紹</button> <button class="btn btn-sm" id="nf_icancel">取消</button></div></div>`
+    + (same.length ? sec(`同公司的人（${same.length}）`, same.map(x => `<div class="hl"><span>${per(x.id)}　<span class="muted small">${esc(x.title || '')}</span></span></div>`).join('')) : '');
+  box.querySelectorAll('[data-p]').forEach(el => el.onclick = e => { e.preventDefault(); openPerson(el.dataset.p); });
+  wirePersonNet(k, myAff);
+}
+function renderPersonNetLegacy(){
+  const k = pwPerson, intro = personById(k.introducer_id), brought = contacts.filter(x => x.introducer_id === k.id);
+  const line = x => `<div class="hl" data-p="${x.id}"><span><b>${esc(x.name)}</b>　<span class="muted">${esc([x.title, personCompany(x)].filter(Boolean).join('・'))}</span></span></div>`;
+  $('pfNet').innerHTML = `<div class="small muted">介紹人</div>${intro ? line(intro) : `<div class="small">${esc(k.introducer_name || '—')}</div>`}<div class="small muted" style="margin-top:10px">他介紹的人（${brought.length}）</div>${brought.map(line).join('') || '<div class="small">—</div>'}`;
+  $('pfNet').querySelectorAll('[data-p]').forEach(el => el.onclick = () => openPerson(el.dataset.p));
+}
+function wirePersonNet(k, myAff){
+  const refresh = async () => { relLoadedAt = 0; await renderPersonNet(); };
+  const err = e => toast('⚠️ ' + e.message);
+  // 任職
+  let jobMode = 'add';
+  const openJob = mode => { jobMode = mode; $('nfJobForm').classList.remove('hidden'); ['nf_jcomp','nf_jtitle','nf_jend'].forEach(i => $(i).value = ''); $('nf_jstart').value = mode === 'change' ? today() : '';
+    $('nf_jsave').textContent = mode === 'change' ? '換工作' : '加入經歷'; $('nf_jhint').textContent = mode === 'change' ? `目前的「${personCompany(k) || '—'}」會移到經歷，結束日＝新工作開始日` : '過去待過的公司'; $('nf_jend').parentElement.classList.toggle('hidden', mode === 'change'); };
+  $('nfJobAdd').onclick = () => openJob('add'); $('nfJobChange').onclick = () => openJob('change');
+  $('nf_jcancel').onclick = () => $('nfJobForm').classList.add('hidden');
+  $('nf_jsave').onclick = async () => {
+    const comp = $('nf_jcomp').value.trim(), c = custByName(comp), title = $('nf_jtitle').value.trim() || null, start = $('nf_jstart').value || null;
+    if (!comp) { toast('請填公司'); return; }
+    try {
+      if (jobMode === 'change') {
+        if (k.customer_id || k.company_name_raw) await run(sb.from('contact_affiliations').insert({ contact_id: k.id, customer_id: k.customer_id || null, company_name_raw: k.customer_id ? null : k.company_name_raw, title: k.title || null, end_date: start || today(), is_current: false, note: '換工作時移入經歷' }));
+        const patch = { customer_id: c?.id || null, company_name_raw: c ? null : comp, title };
+        await run(sb.from('contacts').update(patch).eq('id', k.id)); Object.assign(k, patch); toast(`✅ 已換到「${comp}」，舊公司留在經歷`); renderPersonHead();
+      } else {
+        await run(sb.from('contact_affiliations').insert({ contact_id: k.id, customer_id: c?.id || null, company_name_raw: c ? null : comp, title, start_date: start, end_date: $('nf_jend').value || null, is_current: !$('nf_jend').value }));
+        toast('✅ 已加入經歷');
+      }
+      await refresh();
+    } catch (e) { err(e); }
+  };
+  $('pfNet').querySelectorAll('[data-delaff]').forEach(b => b.onclick = async () => { if (!confirm('刪除這筆經歷？')) return; try { await run(sb.from('contact_affiliations').delete().eq('id', b.dataset.delaff)); await refresh(); } catch (e) { err(e); } });
+  // 組織角色
+  const saveOrg = async cid => { const role = $('pfNet').querySelector(`[data-orgrole="${cid}"]`).value.trim() || null, since = $('pfNet').querySelector(`[data-orgsince="${cid}"]`).value || null; const a = myAff.find(x => x.org_id === cid);
+    try { if (a) await run(sb.from('contact_affiliations').update({ title: role, start_date: since }).eq('id', a.id)); else if (role || since) { const n = await run(sb.from('contact_affiliations').insert({ contact_id: k.id, org_id: cid, title: role, start_date: since }).select().single()); myAff.push(n); affAll.push(n); } toast('已儲存組織角色'); } catch (e) { err(e); } };
+  $('pfNet').querySelectorAll('[data-orgrole],[data-orgsince]').forEach(i => i.onchange = () => saveOrg(i.dataset.orgrole || i.dataset.orgsince));
+  $('nfOrgAdd').onchange = async e => { const cid = e.target.value; if (!cid) return; const nc = [...asTags(k.circles), cid];
+    try { await run(sb.from('contacts').update({ circles: nc }).eq('id', k.id)); k.circles = nc; toast(`已加入「${circleById(cid)?.name}」`); renderPersonHead(); await refresh(); } catch (er) { err(er); } };
+  // 關係
+  $('nfRelAdd').onclick = () => { $('nfRelForm').classList.remove('hidden'); $('nf_rto').value = ''; $('nf_rto').focus(); };
+  $('nf_rcancel').onclick = () => $('nfRelForm').classList.add('hidden');
+  $('nf_rsave').onclick = async () => {
+    const t = findTarget($('nf_rto').value); if (!t) { toast('請從清單選對象（人｜、公司｜、組織｜、商機｜開頭）'); return; }
+    const dir = $('nf_rdir').value, row = { rel_type: $('nf_rtype').value, status: $('nf_rstatus').value, source: $('nf_rsource').value.trim() || null, since_date: $('nf_rsince').value || null, note: $('nf_rnote').value.trim() || null, directed: dir !== 'both' };
+    Object.assign(row, dir === 'in' ? { from_type: t[1], from_id: t[2], to_type: 'contact', to_id: k.id } : { from_type: 'contact', from_id: k.id, to_type: t[1], to_id: t[2] });
+    const dup = relAll.find(r => ((r.from_id === row.from_id && r.to_id === row.to_id) || (r.from_id === row.to_id && r.to_id === row.from_id)) && r.rel_type === row.rel_type);
+    if (dup && !confirm('已經有一筆一樣的關係了，還要再加嗎？')) return;
+    try { await run(sb.from('relationships').insert(row)); toast('✅ 已記錄關係'); await refresh(); } catch (e) { err(e); }
+  };
+  $('pfNet').querySelectorAll('[data-okrel]').forEach(b => b.onclick = async () => { try { await run(sb.from('relationships').update({ status: '已確認' }).eq('id', b.dataset.okrel)); toast('已改成「已確認」'); await refresh(); } catch (e) { err(e); } });
+  $('pfNet').querySelectorAll('[data-delrel]').forEach(b => b.onclick = async () => { if (!confirm('刪除這段關係？')) return; try { await run(sb.from('relationships').delete().eq('id', b.dataset.delrel)); await refresh(); } catch (e) { err(e); } });
+  // 介紹
+  $('nfIntroAdd').onclick = () => { $('nfIntroForm').classList.remove('hidden'); $('nf_iwho').value = ''; $('nf_ipurpose').value = ''; $('nf_idate').value = k.met_date || today(); };
+  $('nf_imode').onchange = () => { $('nf_iwholbl').textContent = $('nf_imode').value === 'in' ? '介紹人' : '被介紹的人'; };
+  $('nf_icancel').onclick = () => $('nfIntroForm').classList.add('hidden');
+  $('nf_isave').onclick = async () => {
+    const who = $('nf_iwho').value.trim(); if (!who) { toast('請填人名'); return; }
+    const p = contacts.find(x => x.id !== k.id && (x.name + (personCompany(x) ? '（' + personCompany(x) + '）' : '')) === who) || contacts.find(x => x.id !== k.id && x.name === who);
+    const mode = $('nf_imode').value;
+    if (mode === 'out' && !p) { toast('被介紹的人要先在人脈裡（先新增這個人）'); return; }
+    const row = { intro_date: $('nf_idate').value || null, outcome: $('nf_iout').value, purpose: $('nf_ipurpose').value.trim() || null,
+      ...(mode === 'in' ? { introducer_id: p?.id || null, introducer_name: p ? null : who, introduced_contact_id: k.id, introduced_customer_id: k.customer_id || null }
+                        : { introducer_id: k.id, introduced_contact_id: p.id, introduced_customer_id: p.customer_id || null }) };
+    try {
+      await run(sb.from('introductions').insert(row));
+      if (mode === 'in' && !k.introducer_id && !k.introducer_name) { const patch = p ? { introducer_id: p.id } : { introducer_name: who }; await run(sb.from('contacts').update(patch).eq('id', k.id)); Object.assign(k, patch); }
+      toast('✅ 已記錄介紹'); await refresh();
+    } catch (e) { err(e); }
+  };
+  $('pfNet').querySelectorAll('[data-introout]').forEach(s => s.onchange = async () => { try { await run(sb.from('introductions').update({ outcome: s.value }).eq('id', s.dataset.introout)); toast('介紹結果：' + s.value); } catch (e) { err(e); } });
+}
+
+// ---- 人脈分析：來源效益、轉介紹追蹤 ----
+async function renderSourceStats(box){
+  await loadRelData(true);
+  let won = [];
+  try { won = await run(sb.from('quote_margin').select('*').eq('status', '接受')); } catch {}
+  const revOf = d => { const qs = won.filter(q => q.deal_id === d.id); return qs.length ? qs.reduce((a, q) => a + num(q.grand_total_twd), 0) : (d.stage === '成交' ? num(d.est_value) : 0); };
+  const srcOf = d => { if (d.source) return d.source; if (d.introduction_id) return '轉介紹'; const k = personById(d.contact_id); if (k?.source) return k.source;
+    if (introAll.some(i => i.introduced_contact_id === d.contact_id || (i.introduced_customer_id && i.introduced_customer_id === d.customer_id))) return '轉介紹'; return '未填來源'; };
+  const agg = new Map();
+  const add = (key, d) => { const g = agg.get(key) || { n: 0, open: 0, won: 0, rev: 0 }; g.n++; if (OPEN_STAGES.includes(d.stage)) g.open++; if (d.stage === '成交') { g.won++; g.rev += revOf(d); } agg.set(key, g); };
+  deals.forEach(d => add(srcOf(d), d));
+  const orgAgg = pplCircles.map(c => { const ds = deals.filter(d => asTags(personById(d.contact_id)?.circles).includes(c.id)); return { c, n: ds.length, won: ds.filter(d => d.stage === '成交').length, rev: ds.filter(d => d.stage === '成交').reduce((a, d) => a + revOf(d), 0) }; }).filter(x => x.n);
+  const rows = [...agg.entries()].sort((a, b) => b[1].rev - a[1].rev || b[1].n - a[1].n);
+  const introducers = new Map(); introAll.forEach(i => { const key = i.introducer_id || ('name:' + i.introducer_name); const g = introducers.get(key) || { name: i.introducer_id ? personById(i.introducer_id)?.name : i.introducer_name, id: i.introducer_id, n: 0, deal: 0, won: 0 }; g.n++; if (['有商機','已成交'].includes(i.outcome) || i.deal_id) g.deal++; if (i.outcome === '已成交') g.won++; introducers.set(key, g); });
+  const outCnt = INTRO_OUT.map(o => [o, introAll.filter(i => i.outcome === o).length]);
+  box.insertAdjacentHTML('beforeend', `<div class="grid g2">
+    <div class="card"><h3>來源效益</h3>${relErr ? `<div class="small muted">${relErr}</div>` : rows.length ? `<div class="items-wrap"><table class="paytbl"><thead><tr><th>來源</th><th style="text-align:right">商機</th><th style="text-align:right">進行中</th><th style="text-align:right">成交</th><th style="text-align:right">成交金額</th></tr></thead><tbody>${rows.map(([k, g]) => `<tr><td>${esc(k)}</td><td style="text-align:right">${g.n}</td><td style="text-align:right">${g.open}</td><td style="text-align:right">${g.won}</td><td style="text-align:right">${g.rev ? 'NT$ ' + fmt(g.rev) : '—'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="small muted">還沒有商機</div>'}
+      ${orgAgg.length ? `<div class="small muted" style="margin-top:10px">依組織（商機窗口所屬的人脈圈）</div>${orgAgg.map(x => `<div class="hl"><span><span class="cdot" style="background:${esc(x.c.color)}"></span>${esc(x.c.name)}</span><span class="small">商機 ${x.n}・成交 ${x.won}${x.rev ? '・NT$ ' + fmt(x.rev) : ''}</span></div>`).join('')}` : ''}
+      <p class="small muted" style="margin:6px 0 0">來源依序看：商機的來源 → 是否來自介紹 → 窗口的來源。「未填來源」多的話，記得在商機或人脈上填來源。</p></div>
+    <div class="card"><h3>轉介紹追蹤（${introAll.length}）</h3>${relErr ? '' : introAll.length ? `<div class="small" style="margin-bottom:8px">${outCnt.filter(x => x[1]).map(([o, n]) => `${o} <b>${n}</b>`).join('・')}</div><div class="small muted">誰最常幫你介紹</div>${[...introducers.values()].sort((a, b) => b.won - a.won || b.deal - a.deal || b.n - a.n).slice(0, 8).map(g => `<div class="hl" ${g.id ? `data-p="${g.id}"` : ''}><span><b>${esc(g.name || '')}</b></span><span class="small">介紹 ${g.n}・有商機 ${g.deal}・成交 ${g.won}</span></div>`).join('')}<p class="small muted" style="margin:6px 0 0">介紹人是你最該感謝、最該經營的人；成交後記得回報和道謝。</p>` : '<div class="small muted">在人脈檔案的「介紹」記錄誰介紹了誰，這裡就會出現。</div>'}</div>
+  </div>`);
+  box.querySelectorAll('[data-p]').forEach(el => el.onclick = () => openPerson(el.dataset.p));
+}
+// ================= 關係圖譜、商機路徑搜尋 =================
+const CY_URL = 'https://cdn.jsdelivr.net/npm/cytoscape@3.33.1/dist/cytoscape.min.js';
+let cy = null, gData = null, gFocus = null;
+const STR_COLOR = { 強連結:'#3E6B4C', 弱連結:'#3B5B95', 點頭之交:'#C9A44C', 交換名片:'#AAAAAA' };
+async function loadCytoscape(){
+  if (window.cytoscape) return window.cytoscape;
+  await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = CY_URL; sc.onload = res; sc.onerror = () => rej(new Error('關係圖套件載入失敗，請確認網路')); document.head.appendChild(sc); });
+  return window.cytoscape;
+}
+// 把人、公司、組織、商機和各種連線整理成圖
+function buildGraph(){
+  const N = new Map(), E = [];
+  const node = (id, d) => { if (!N.has(id)) N.set(id, { id, ...d }); return id; };
+  const key = (t, id) => ({ contact:'c:', customer:'k:', org:'o:', deal:'d:' })[t] + id;
+  node('me', { label: MY_NAME || '你', type: 'me' });
+  contacts.filter(k => k.relation_status !== '封存').forEach(k => node('c:' + k.id, { label: k.name, type: 'contact', color: STR_COLOR[k.strength] || '#C9C4BA', ref: k.id }));
+  customers.forEach(c => node('k:' + c.id, { label: c.name, type: 'customer', ref: c.id }));
+  pplCircles.forEach(o => node('o:' + o.id, { label: o.name, type: 'org', color: o.color, ref: o.id }));
+  deals.filter(d => OPEN_STAGES.includes(d.stage) || d.stage === '成交').forEach(d => node('d:' + d.id, { label: d.title, type: 'deal', ref: d.id, won: d.stage === '成交' }));
+  const edge = (s, t, d) => { if (N.has(s) && N.has(t) && s !== t) E.push({ id: 'e' + E.length, source: s, target: t, ...d }); };
+  // 你認識的人（有分強度、有聯絡過、或主動經營）
+  contacts.forEach(k => { if (k.strength || k.last_contact_date || k.relation_status === '主動經營') edge('me', 'c:' + k.id, { kind: 'me', label: k.strength || '認識', pending: false }); });
+  // 任職：現職實線，過去虛點線
+  contacts.forEach(k => { if (k.customer_id) edge('c:' + k.id, 'k:' + k.customer_id, { kind: 'work', label: k.title || '任職', pending: false }); });
+  affAll.filter(a => !a.org_id && a.customer_id).forEach(a => edge('c:' + a.contact_id, 'k:' + a.customer_id, { kind: a.is_current ? 'work' : 'pastwork', label: a.is_current ? (a.title || '任職') : '曾任' + (a.title ? ' ' + a.title : ''), pending: false }));
+  // 組織成員
+  contacts.forEach(k => asTags(k.circles).forEach(oid => { const a = affAll.find(x => x.contact_id === k.id && x.org_id === oid); edge('c:' + k.id, 'o:' + oid, { kind: 'member', label: a?.title || '成員', pending: false }); }));
+  // 關係：已確認實線、待確認虛線，有方向就加箭頭
+  relAll.forEach(r => edge(key(r.from_type, r.from_id), key(r.to_type, r.to_id), { kind: 'rel', label: r.rel_type, pending: r.status !== '已確認', directed: !!r.directed, ref: r.id }));
+  // 介紹：介紹人 → 被介紹的人
+  introAll.filter(i => i.introducer_id && i.introduced_contact_id).forEach(i => edge('c:' + i.introducer_id, 'c:' + i.introduced_contact_id, { kind: 'intro', label: '介紹', pending: false, directed: true, ref: i.id }));
+  // 商機
+  deals.forEach(d => { edge('k:' + d.customer_id, 'd:' + d.id, { kind: 'deal', label: '商機', pending: false }); if (d.contact_id) edge('c:' + d.contact_id, 'd:' + d.id, { kind: 'deal', label: '窗口', pending: false }); });
+  // 沒有任何連線的公司、組織不畫（避免一堆孤點）
+  const used = new Set(['me']); E.forEach(e => { used.add(e.source); used.add(e.target); });
+  return { nodes: [...N.values()].filter(n => used.has(n.id) || n.type === 'contact'), edges: E };
+}
+async function renderGraph(){
+  await Promise.all([loadRelData(true), loadPeopleMeta()]);
+  const box = $('cyBox');
+  if (relErr) { box.innerHTML = `<div class="empty">${relErr}</div>`; return; }
+  try { await loadCytoscape(); } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  gData = buildGraph();
+  $('gSearchList').innerHTML = gData.nodes.filter(n => n.type !== 'me').map(n => `<option value="${esc(gLabel(n))}">`).join('');
+  $('gTargetList').innerHTML = gData.nodes.filter(n => n.type !== 'me').map(n => `<option value="${esc(gLabel(n))}">`).join('');
+  $('gOrg').innerHTML = '<option value="">全部組織</option>' + pplCircles.map(o => `<option value="o:${o.id}">${esc(o.name)}</option>`).join('');
+  if (cy) cy.destroy();
+  cy = window.cytoscape({
+    container: box, minZoom: 0.15, maxZoom: 3, wheelSensitivity: 0.3,
+    elements: [...gData.nodes.map(n => ({ data: n, classes: n.type })), ...gData.edges.map(e => ({ data: e, classes: [e.kind, e.pending ? 'pending' : '', e.directed ? 'directed' : ''].join(' ') }))],
+    style: [
+      { selector: 'node', style: { label: 'data(label)', 'font-size': 11, 'text-valign': 'bottom', 'text-margin-y': 4, color: '#333', 'text-wrap': 'ellipsis', 'text-max-width': 90, width: 22, height: 22, 'border-width': 1, 'border-color': '#fff' } },
+      { selector: 'node.me', style: { shape: 'star', width: 38, height: 38, 'background-color': '#E8743B', 'font-weight': 700 } },
+      { selector: 'node.contact', style: { shape: 'ellipse', 'background-color': 'data(color)' } },
+      { selector: 'node.customer', style: { shape: 'round-rectangle', width: 30, height: 22, 'background-color': '#A9C8E8', 'border-color': '#3B5B95' } },
+      { selector: 'node.org', style: { shape: 'hexagon', width: 30, height: 30, 'background-color': 'data(color)' } },
+      { selector: 'node.deal', style: { shape: 'diamond', width: 24, height: 24, 'background-color': '#F3B48B', 'border-color': '#E8743B' } },
+      { selector: 'node[?won]', style: { 'background-color': '#8FA89B', 'border-color': '#3E6B4C' } },
+      { selector: 'edge', style: { width: 1.4, 'line-color': '#C9C4BA', 'curve-style': 'bezier', label: '', 'font-size': 9, color: '#777', 'text-background-color': '#fff', 'text-background-opacity': 0.8, 'text-background-padding': 1 } },
+      { selector: 'edge.me', style: { 'line-color': '#F0D2BE', width: 1 } },
+      { selector: 'edge.rel', style: { 'line-color': '#7D8C9C', width: 1.8 } },
+      { selector: 'edge.intro', style: { 'line-color': '#8E7CC3', width: 2 } },
+      { selector: 'edge.pastwork', style: { 'line-style': 'dotted' } },
+      { selector: 'edge.pending', style: { 'line-style': 'dashed', 'line-dash-pattern': [6, 4] } },
+      { selector: 'edge.directed', style: { 'target-arrow-shape': 'triangle', 'target-arrow-color': '#8E7CC3', 'arrow-scale': 1 } },
+      { selector: 'edge.rel.directed', style: { 'target-arrow-color': '#7D8C9C' } },
+      { selector: '.gHidden', style: { display: 'none' } },
+      { selector: '.faded', style: { opacity: 0.12 } },
+      { selector: 'node:selected, node.hl', style: { 'border-width': 3, 'border-color': '#E8743B' } },
+      { selector: 'edge.hl, edge.path', style: { width: 3.5, 'line-color': '#E8743B', 'target-arrow-color': '#E8743B', label: 'data(label)', 'z-index': 9 } },
+      { selector: 'node.path', style: { 'border-width': 3, 'border-color': '#E8743B', 'z-index': 9 } },
+      { selector: 'edge.path.pending', style: { 'line-color': '#D9A400' } }
+    ],
+    layout: { name: 'cose', animate: false, nodeRepulsion: 9000, idealEdgeLength: 70, padding: 20 }
+  });
+  cy.on('tap', 'node', e => gShowDetail(e.target.id()));
+  cy.on('tap', e => { if (e.target === cy) { cy.elements().removeClass('hl faded'); $('gDetail').innerHTML = gHint(); } });
+  cy.on('mouseover', 'edge', e => e.target.addClass('hl')); cy.on('mouseout', 'edge', e => { if (!e.target.hasClass('path')) e.target.removeClass('hl'); });
+  gFocus = null; gApplyFilters();
+  $('gDetail').innerHTML = gHint();
+  $('gStats').textContent = `${gData.nodes.filter(n => n.type === 'contact').length} 人・${gData.nodes.filter(n => n.type === 'customer').length} 家公司・${gData.nodes.filter(n => n.type === 'org').length} 個組織・${gData.edges.filter(e => e.kind === 'rel').length} 段關係（${gData.edges.filter(e => e.kind === 'rel' && e.pending).length} 段待確認）・${gData.edges.filter(e => e.kind === 'intro').length} 次介紹`;
+}
+const gLabel = n => `${({ contact:'人', customer:'公司', org:'組織', deal:'商機' })[n.type]}｜${n.label}`;
+const gHint = () => '<div class="small muted">點圖上的點看資料。滾輪或兩指縮放，按住拖曳移動；點可以拖到別的位置。</div>';
+function gApplyFilters(){
+  if (!cy) return;
+  const show = { contact: $('gfContact').checked, customer: $('gfCustomer').checked, org: $('gfOrg').checked, deal: $('gfDeal').checked };
+  const onlyOk = $('gfConfirmed').checked, meLines = $('gfMe').checked;
+  cy.batch(() => {
+    cy.elements().removeClass('gHidden');
+    cy.nodes().forEach(n => { const t = n.data('type'); if (t !== 'me' && !show[t]) n.addClass('gHidden'); });
+    cy.edges().forEach(e => { if ((onlyOk && e.data('pending')) || (!meLines && e.data('kind') === 'me')) e.addClass('gHidden'); });
+    if (!meLines) { const me = cy.getElementById('me'); if (!me.connectedEdges().some(e => !e.hasClass('gHidden'))) me.addClass('gHidden'); }
+    if (gFocus) { const keep = gFocus; cy.elements().forEach(el => { if (!keep.has(el.id())) el.addClass('gHidden'); }); }
+  });
+}
+function gNeighborhood(id, depth){
+  let col = cy.getElementById(id);
+  for (let i = 0; i < depth; i++) col = col.union(col.neighborhood());
+  return new Set(col.map(el => el.id()));
+}
+function gShowDetail(id){
+  const n = gData.nodes.find(x => x.id === id); if (!n) return;
+  cy.elements().removeClass('hl faded'); const el = cy.getElementById(id); el.addClass('hl'); el.connectedEdges().addClass('hl');
+  const deg = el.connectedEdges().filter(e => e.data('kind') !== 'me').length;
+  let info = '';
+  if (n.type === 'contact') { const k = personById(n.ref); info = `${esc([k.title, personCompany(k)].filter(Boolean).join('・'))}<br>${k.strength ? `<span class="st st-${k.strength}">${k.strength}</span> ` : ''}${k.stage ? `<span class="sg">${P_STAGE_LABEL[k.stage]}</span>` : ''}${k.last_contact_date ? `<br>上次聯絡 ${esc(k.last_contact_date)}` : ''}${circleTags(k)}`; }
+  if (n.type === 'customer') { const c = custById(n.ref); info = `${catBadge(custCat(c))}<br>窗口 ${contacts.filter(k => k.customer_id === c.id).length} 位`; }
+  if (n.type === 'org') { const o = circleById(n.ref); info = `${esc(o.kind || '')}${o.meeting_info ? '・' + esc(o.meeting_info) : ''}<br>成員 ${contacts.filter(k => asTags(k.circles).includes(o.id)).length} 位`; }
+  if (n.type === 'deal') { const d = deals.find(x => x.id === n.ref); info = `${esc(d.stage)}${d.est_value ? '・NT$ ' + fmt(d.est_value) : ''}<br>${esc(custById(d.customer_id)?.name || '')}`; }
+  const links = el.connectedEdges().filter(e => e.data('kind') !== 'me').map(e => { const o = e.source().id() === id ? e.target() : e.source(); return `<div class="small" data-gn="${o.id()}" style="cursor:pointer;padding:2px 0">${e.data('pending') ? '<span style="color:#D9A400">待確認</span> ' : ''}${esc(e.data('label'))} → <b>${esc(o.data('label'))}</b></div>`; }).join('');
+  $('gDetail').innerHTML = `<div><span class="small muted">${({ me:'你', contact:'人', customer:'公司', org:'組織', deal:'商機' })[n.type]}</span><h3 style="margin:2px 0 6px">${esc(n.label)}</h3><div class="small">${info}</div></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">${n.type !== 'me' ? '<button class="btn btn-sm btn-primary" id="gOpen">打開檔案</button>' : ''}<button class="btn btn-sm" id="gFocus1">只看周圍</button><button class="btn btn-sm" id="gFocus2">再展開一層</button>${n.type !== 'me' ? '<button class="btn btn-sm" id="gPathTo">找路徑到這裡</button>' : ''}</div>
+    <div class="small muted">連線 ${deg} 條</div><div class="hist" style="max-height:260px">${links || '<div class="small muted">沒有連線</div>'}</div>`;
+  $('gOpen')?.addEventListener('click', () => { if (n.type === 'contact') openPerson(n.ref); else if (n.type === 'customer') openCustomer(n.ref); else if (n.type === 'deal') openDeal(n.ref); else openCircleModal(null); });
+  $('gFocus1').onclick = () => { gFocus = gNeighborhood(id, 1); gApplyFilters(); cy.layout({ name: 'cose', animate: false, padding: 30, eles: cy.elements(':visible') }).run(); };
+  $('gFocus2').onclick = () => { gFocus = gNeighborhood(id, gFocus && gFocus.has(id) ? 2 : 2); gApplyFilters(); cy.layout({ name: 'cose', animate: false, padding: 30, eles: cy.elements(':visible') }).run(); };
+  $('gPathTo')?.addEventListener('click', () => { $('gTarget').value = gLabel(n); gFindPaths(); });
+  $('gDetail').querySelectorAll('[data-gn]').forEach(x => x.onclick = () => { const t = cy.getElementById(x.dataset.gn); cy.animate({ center: { eles: t } }, { duration: 300 }); gShowDetail(x.dataset.gn); });
+}
+// ---- 商機路徑搜尋：從你出發，最多 N 層；預設不走待確認的連線 ----
+function gFindPaths(){
+  if (!gData) return;
+  const t = gData.nodes.find(n => gLabel(n) === $('gTarget').value.trim());
+  if (!t) { toast('請從清單選目標（公司｜、人｜、組織｜、商機｜開頭）'); return; }
+  const maxH = Number($('gHops').value) || 3, withPending = $('gPending').checked;
+  const adj = new Map(); const addA = (a, b, e) => { if (!adj.has(a)) adj.set(a, []); adj.get(a).push({ to: b, e }); };
+  gData.edges.forEach(e => { if (e.pending && !withPending) return; addA(e.source, e.target, e); addA(e.target, e.source, e); });
+  const bfs = src => { const d = new Map([[src, 0]]); const q = [src]; while (q.length) { const x = q.shift(); for (const { to } of adj.get(x) || []) if (!d.has(to)) { d.set(to, d.get(x) + 1); q.push(to); } } return d; };
+  const dS = bfs('me'), dT = bfs(t.id), best = dS.get(t.id);
+  if (best == null || best > maxH) {
+    $('gPaths').innerHTML = `<div class="small">在 ${maxH} 層內找不到${withPending ? '' : '「已確認」的'}路徑。${withPending ? '' : '可以勾選「包含待確認的連線」再試一次，或'}在人物檔案多記錄一些關係。</div>`;
+    cy.elements().removeClass('path'); return;
+  }
+  const limit = Math.min(maxH, best + 1), paths = [];
+  const dfs = (x, path, edges) => {
+    if (paths.length >= 40) return;
+    if (x === t.id) { paths.push({ nodes: [...path], edges: [...edges] }); return; }
+    if (path.length - 1 >= limit) return;
+    for (const { to, e } of adj.get(x) || []) {
+      if (path.includes(to)) continue;
+      if ((dS.get(to) ?? 99) + (dT.get(to) ?? 99) > limit) continue;
+      if (to !== t.id && gData.nodes.find(n => n.id === to)?.type === 'deal') continue;   // 不經過別的商機
+      path.push(to); edges.push(e); dfs(to, path, edges); path.pop(); edges.pop();
+    }
+  };
+  dfs('me', ['me'], []);
+  const score = p => p.edges.length + p.edges.filter(e => e.pending).length * 1.5 + p.edges.filter(e => e.kind === 'member').length * 0.5 + p.edges.filter(e => e.kind === 'pastwork').length * 0.3;
+  paths.sort((a, b) => score(a) - score(b)); const top = paths.slice(0, 5);
+  const nm = id => gData.nodes.find(n => n.id === id)?.label || '';
+  gTopPaths = top;
+  $('gPaths').innerHTML = `<div class="small muted" style="margin-bottom:6px">找到 ${paths.length >= 40 ? '40+' : paths.length} 條，最短 ${best} 步；列出最好走的 ${top.length} 條：</div>` + top.map((p, i) => {
+    const steps = p.nodes.map((id, j) => j === 0 ? `<b>${esc(nm(id))}</b>` : `<span class="small ${p.edges[j - 1].pending ? '' : 'muted'}" style="${p.edges[j - 1].pending ? 'color:#B58500' : ''}">─${esc(p.edges[j - 1].label)}${p.edges[j - 1].pending ? '（待確認，先問）' : ''}→</span> <b>${esc(nm(id))}</b>`).join(' ');
+    const pend = p.edges.some(e => e.pending);
+    return `<div class="wk" style="padding:10px 12px"><div>${steps}</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><span class="small ${pend ? '' : 'muted'}" style="${pend ? 'color:#B58500' : ''}">${pend ? '這條路徑有還沒確認的連線，請先跟當事人確認，不要當成事實' : `${p.edges.length} 步，全部是已確認的連線`}</span><button class="btn btn-sm" data-gpath="${i}">在圖上顯示</button></div></div>`;
+  }).join('');
+  $('gPaths').querySelectorAll('[data-gpath]').forEach(b => b.onclick = () => gShowPath(gTopPaths[b.dataset.gpath]));
+  if (top[0]) gShowPath(top[0]);
+}
+let gTopPaths = [];
+function gShowPath(p){
+  if (!cy || !p) return;
+  gFocus = null; gApplyFilters();
+  cy.elements().removeClass('path hl faded');
+  const ids = new Set([...p.nodes, ...p.edges.map(e => e.id)]);
+  cy.elements().forEach(el => { if (ids.has(el.id())) { el.addClass('path'); el.removeClass('gHidden'); } else el.addClass('faded'); });
+  cy.animate({ fit: { eles: cy.elements('.path'), padding: 60 } }, { duration: 400 });
+}
+['gfContact','gfCustomer','gfOrg','gfDeal','gfConfirmed','gfMe'].forEach(id => $(id).addEventListener('change', gApplyFilters));
+$('gReset').onclick = () => { gFocus = null; $('gOrg').value = ''; cy && cy.elements().removeClass('path hl faded'); gApplyFilters(); cy && cy.layout({ name: 'cose', animate: false, padding: 20, eles: cy.elements(':visible') }).run(); $('gDetail').innerHTML = gHint(); };
+$('gRelayout').onclick = () => cy && cy.layout({ name: 'cose', animate: true, padding: 20, eles: cy.elements(':visible') }).run();
+$('gSearch').addEventListener('change', () => { const n = gData?.nodes.find(x => gLabel(x) === $('gSearch').value.trim()); if (!n || !cy) return; const el = cy.getElementById(n.id); el.removeClass('gHidden'); cy.animate({ center: { eles: el }, zoom: 1.4 }, { duration: 400 }); gShowDetail(n.id); });
+$('gOrg').addEventListener('change', () => { const v = $('gOrg').value; gFocus = v ? gNeighborhood(v, 2) : null; gApplyFilters(); cy && cy.layout({ name: 'cose', animate: false, padding: 30, eles: cy.elements(':visible') }).run(); });
+$('gFind').onclick = gFindPaths;
+
+// ================= 人物檔案：經營策略卡（每次修改都存成新版本） =================
+async function renderStrategyCard(){
+  const k = pwPerson, box = $('pfStrategy'); if (!k || !box) return;
+  let rows = [];
+  try { rows = (await run(sb.from('ai_insights').select('*').eq('contact_id', k.id))).filter(r => r.module === 'network' && !r.archived).sort((a, b) => String(b.analysis_date || '').localeCompare(String(a.analysis_date || '')) || String(b.created_at || '').localeCompare(String(a.created_at || ''))); }
+  catch { box.innerHTML = '<div class="small muted">需要先執行 11 SQL</div>'; return; }
+  const cur = rows[0], d = cur?.details || {};
+  const st = k.strength === '交換名片' ? 'wakeup' : (k.stage || '剛認識');
+  if (!cur) {
+    box.innerHTML = `<div class="small muted">還沒有策略卡。可以用系統依「${esc(k.strength || '未分強度')}・${esc(P_STAGE_LABEL[k.stage] || '未設定階段')}」產生的建議開始，再自己改。</div>
+      <div class="msg" style="background:#F7F6F2;border-radius:8px;padding:8px 10px;font-size:14px;margin-top:8px"><b>目的</b>：${esc(GOAL[st])}<br><b>做法</b>：${esc(APPROACH[st])}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-sm btn-primary" id="scNew">用建議建立策略卡</button><button class="btn btn-sm" id="scExport">匯出給 Claude 寫</button></div><div id="scForm"></div>`;
+  } else {
+    const od = cur.due_date && cur.due_date < today() && ['待執行','進行中'].includes(cur.status);
+    box.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="small muted">目前版本：${esc(cur.analysis_date || '')}・${esc(cur.source || '')}${rows.length > 1 ? `・共 ${rows.length} 版` : ''}</span><span class="small ${od ? 'overdue' : ''}">${esc(cur.status || '')}${cur.due_date ? `・期限 ${esc(cur.due_date)}` : ''}</span></div>
+      <div class="kv2" style="margin-top:6px">${[['目的', d.relationship_goal], ['切入角度', cur.strategy], ['下一步', cur.next_action], ['管道', d.channel], ['節奏', d.cadence_note], ['我能給的價值', d.value_to_them], ['轉介紹機會', d.referral_opportunity]].filter(x => x[1]).map(([a, b]) => `<div class="k">${a}</div><div>${esc(b)}</div>`).join('')}</div>
+      ${d.message_line ? `<div class="msg" style="background:#F7F6F2;border-radius:8px;padding:8px 10px;font-size:14px;white-space:pre-wrap;margin-top:8px">${esc(d.message_line)}</div>` : ''}
+      ${cur.actual_result ? `<div class="small" style="margin-top:6px"><b>實際結果</b>：${esc(cur.actual_result)}</div>` : ''}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-sm btn-primary" id="scEdit">修改（存成新版本）</button>${['待執行','進行中'].includes(cur.status) ? '<button class="btn btn-sm" id="scDone">記錄結果、完成</button>' : ''}${d.message_line ? '<button class="btn btn-sm" id="scCopy">複製訊息</button>' : ''}<button class="btn btn-sm" id="scExport">匯出給 Claude 寫</button></div>
+      <div id="scForm"></div>
+      ${rows.length > 1 ? `<details style="margin-top:8px"><summary class="small muted" style="cursor:pointer">舊版本（${rows.length - 1}）</summary>${rows.slice(1).map(r => `<div class="hl"><span><b>${esc(r.analysis_date || '')}</b>　${esc(r.strategy || r.title || '').slice(0, 60)}${r.actual_result ? `<div class="small muted">結果：${esc(r.actual_result)}</div>` : ''}</span><span class="small muted">${esc(r.status || '')}</span></div>`).join('')}</details>` : ''}`;
+  }
+  const form = (base) => {
+    const b = base || {}; const bd = b.details || {};
+    $('scForm').innerHTML = `<div class="grid g2" style="margin-top:8px;background:#F7F6F2;padding:10px;border-radius:8px">
+      <div style="grid-column:1/-1"><label>目的</label><input id="sc_goal" value="${esc(bd.relationship_goal || GOAL[st])}"></div>
+      <div style="grid-column:1/-1"><label>切入角度</label><textarea id="sc_strategy">${esc(b.strategy || APPROACH[st])}</textarea></div>
+      <div><label>下一步</label><input id="sc_next" value="${esc(b.next_action || '')}"></div><div><label>期限</label><input id="sc_due" type="date" value="${esc(b.due_date || dueDateOf(k) || addDays(today(), 7))}"></div>
+      <div><label>管道</label><input id="sc_channel" value="${esc(bd.channel || pickChannel(k, st === 'wakeup' ? 'wakeup' : 'cadence'))}"></div><div><label>節奏</label><input id="sc_cad" value="${esc(bd.cadence_note || (cadenceDays(k.strength) ? `約每 ${cadenceDays(k.strength)} 天` : ''))}"></div>
+      <div style="grid-column:1/-1"><label>訊息草稿</label><textarea id="sc_msg">${esc(bd.message_line || draftFor(k, st === 'wakeup' ? 'wakeup' : 'cadence', today()).line)}</textarea></div>
+      <div style="grid-column:1/-1"><button class="btn btn-sm btn-primary" id="sc_save">存成新版本</button> <button class="btn btn-sm" id="sc_cancel">取消</button> <span class="small muted">舊版本會留著，可以回頭對照</span></div></div>`;
+    $('sc_cancel').onclick = () => { $('scForm').innerHTML = ''; };
+    $('sc_save').onclick = async () => {
+      const row = { module: 'network', title: `${k.name}：經營策略`, contact_id: k.id, customer_id: k.customer_id || null, strategy: $('sc_strategy').value.trim() || null, next_action: $('sc_next').value.trim() || null, due_date: $('sc_due').value || null, status: '待執行', source: '手動', analysis_date: today(),
+        confirmed_facts: [], ai_inferences: [], open_questions: [], details: { ...(base?.details || {}), relationship_goal: $('sc_goal').value.trim(), channel: $('sc_channel').value.trim(), cadence_note: $('sc_cad').value.trim(), message_line: $('sc_msg').value.trim() } };
+      try { await run(sb.from('ai_insights').insert(row)); if (cur && ['待執行','進行中'].includes(cur.status)) await run(sb.from('ai_insights').update({ status: '取消', actual_result: [cur.actual_result, `${today()} 改成新版本`].filter(Boolean).join('\n') }).eq('id', cur.id)); toast('✅ 策略卡已存成新版本，每週人脈清單會用這一版'); renderStrategyCard(); }
+      catch (e) { toast('⚠️ ' + e.message); }
+    };
+  };
+  $('scNew')?.addEventListener('click', () => form(null));
+  $('scEdit')?.addEventListener('click', () => form(cur));
+  $('scCopy')?.addEventListener('click', () => copyText(d.message_line));
+  $('scExport').onclick = () => exportPeopleToClaude([k.id]);
+  $('scDone')?.addEventListener('click', () => {
+    $('scForm').innerHTML = `<div style="margin-top:8px;background:#F7F6F2;padding:10px;border-radius:8px"><label>實際結果（做了什麼、對方怎麼回）</label><textarea id="sc_result"></textarea><div style="margin-top:6px"><button class="btn btn-sm btn-primary" id="sc_resOk">完成</button> <button class="btn btn-sm" id="sc_resCancel">取消</button></div></div>`;
+    $('sc_resCancel').onclick = () => { $('scForm').innerHTML = ''; };
+    $('sc_resOk').onclick = async () => { const res = $('sc_result').value.trim(); if (!res) { toast('請寫一下結果'); return; }
+      try { await run(sb.from('ai_insights').update({ status: '已完成', actual_result: [cur.actual_result, `${today()} ${res}`].filter(Boolean).join('\n') }).eq('id', cur.id)); toast('✅ 已記錄結果'); renderStrategyCard(); } catch (e) { toast('⚠️ ' + e.message); } };
+  });
+}
 // ================= 帳本 =================
 const iso = d => new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
 function periodRange(p){
