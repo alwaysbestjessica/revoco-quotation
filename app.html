@@ -382,7 +382,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
 <!-- ===== 主畫面 ===== -->
 <div id="appView" class="hidden">
   <header>
-    <div class="brand">REVOCO <span style="font-size:10px;font-weight:400;opacity:.6" title="系統版本">v13.1</span></div>
+    <div class="brand">REVOCO <span style="font-size:10px;font-weight:400;opacity:.6" title="系統版本">v14.0</span></div>
     <nav class="tabs">
       <button class="tab" data-view="dash" data-g="home">總覽</button>
       <button class="tab" data-view="plan" data-g="sales">本週計畫</button>
@@ -425,7 +425,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
       <div class="toolbar">
         <b style="font-size:16px;color:var(--mint-dark)">AI 業務策略與決策中心</b>
         <span class="grow"></span>
-        <button class="btn" id="aiExportBtn">匯出資料給 GPT</button>
+        <button class="btn" id="aiExportBtn">匯出中心</button>
         <button class="btn btn-primary" id="aiImportBtn">匯入 GPT 分析結果</button>
       </div>
       <div class="mods" id="aiMods"></div>
@@ -618,6 +618,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
         <div class="toolbar">
           <input class="grow" id="pwSearch" placeholder="搜尋姓名、公司、職稱、認識背景、標籤…">
           <button class="btn" id="pwCircleBtn">管理人脈圈</button>
+          <button class="btn" id="pwExportCenter">匯出給 GPT 分析</button>
           <button class="btn btn-primary" id="pwNewBtn">＋ 新增人脈</button>
         </div>
         <div class="chips" id="pwChips"></div>
@@ -723,6 +724,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
       <div class="card"><h3>經營策略卡</h3><div id="pfStrategy"></div></div>
       <div class="card"><h3>AI 分析</h3><div id="pfAI" class="hist"></div>
         <button class="btn btn-sm" id="pfExportAI" style="margin-top:8px">匯出這個人給 Claude 寫策略</button>
+        <button class="btn btn-sm" id="pfExportFull" style="margin-top:8px">完整資料匯出（匯出中心）</button>
       </div>
     </section>
 
@@ -1106,15 +1108,46 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
 <!-- AI：匯出給 GPT -->
 <div class="modal-bg hidden" id="aiExportModal">
   <div class="modal wide">
-    <h3>匯出資料給 GPT</h3>
+    <h3>匯出中心：把資料交給 GPT 分析</h3>
     <div class="grid g2">
       <div><label>要 GPT 做哪一種分析</label><select id="ax_module"></select></div>
       <div><label>資料範圍</label><select id="ax_scope">
-        <option value="week_deals">本週商機（進行中的所有商機）</option>
-        <option value="customers">選擇客戶（一位或多位）</option>
-        <option value="week_plan">本週計畫名單</option>
-        <option value="none">不含客戶資料（研究型）</option>
+        <optgroup label="人脈（以人為單位）">
+          <option value="people">選擇人脈（一位或多位）</option>
+          <option value="people_circle">某個人脈圈的全部成員</option>
+          <option value="people_all">全部人脈（不含封存）</option>
+          <option value="people_week">本週人脈清單</option>
+        </optgroup>
+        <optgroup label="客戶（以公司為單位）">
+          <option value="customers">選擇客戶（一位或多位）</option>
+          <option value="week_deals">本週商機（進行中的所有商機）</option>
+          <option value="won">已成交過的客戶</option>
+          <option value="dormant">沉睡客戶</option>
+          <option value="week_plan">本週計畫名單</option>
+        </optgroup>
+        <optgroup label="其他">
+          <option value="week_pack">本週工作包（本週商機＋本週人脈＋待執行建議）</option>
+          <option value="suppliers">工廠／供應商</option>
+          <option value="finance">財務摘要（REVOCO／JULI 分開）</option>
+          <option value="none">不含資料（研究型）</option>
+        </optgroup>
       </select></div>
+    </div>
+    <div class="grid g2" style="margin-top:8px">
+      <div><label>互動紀錄要帶多久</label><select id="ax_range">
+        <option value="90">近 90 天</option><option value="180">近半年</option><option value="365" selected>近一年</option><option value="all">全部</option>
+      </select></div>
+      <div id="ax_circleWrap" class="hidden"><label>人脈圈</label><select id="ax_circle"></select></div>
+    </div>
+    <div id="ax_pplWrap" class="hidden" style="margin-top:10px">
+      <div class="toolbar" style="margin:0">
+        <input class="grow" id="ax_pplSearch" placeholder="搜尋姓名、公司…">
+        <select id="ax_pplCircle" style="width:auto"><option value="">所有人脈圈</option></select>
+        <button class="btn btn-sm" id="ax_pplAll">全選目前列出的</button>
+        <button class="btn btn-sm" id="ax_pplNone">清除</button>
+      </div>
+      <div class="pick" id="ax_ppl"></div>
+      <div class="small muted" id="ax_pplN"></div>
     </div>
     <div id="ax_pickWrap" class="hidden" style="margin-top:10px">
       <div class="toolbar" style="margin:0">
@@ -1126,7 +1159,9 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
       <div class="small muted" id="ax_pickN"></div>
     </div>
     <div style="margin-top:10px"><label>想問 GPT 的問題（可空白）</label><textarea id="ax_ask" placeholder="例：芝初這週要怎麼推進？我擔心預算被砍。"></textarea></div>
-    <label class="check-row"><input type="checkbox" id="ax_pii"> 包含窗口的電話與 Email（預設不含，保護個資）</label>
+    <label class="check-row"><input type="checkbox" id="ax_pii"> 包含聯絡人的電話、Email、LINE（預設不含，保護個資）</label>
+    <label class="check-row"><input type="checkbox" id="ax_mask" checked> 自動遮蔽敏感資訊（身分證字號、銀行帳號、信用卡號、密碼）</label>
+    <div id="ax_scan" class="small"></div>
     <p class="small muted" id="ax_size"></p>
     <div class="actions">
       <button class="btn" data-close>關閉</button>
@@ -3410,7 +3445,7 @@ const AI_MODULES = {
   training:  { name:'顧問式銷售訓練', desc:'每日訓練題目與情境演練；你在「實際執行結果」記錄做了什麼、在待確認裡寫要改善的地方。', scope:'none',
                ask:'請出今天的顧問式銷售訓練：1 個技巧重點、1 個貼近我客戶的情境演練（含客戶可能說的話）、參考回答、今天在真實客戶身上可以練習的小任務。',
                fields:[['skill','訓練技巧'],['question','訓練題目'],['scenario','情境演練'],['model_answer','參考回答'],['practice_task','今日實戰任務'],['improvement','改善紀錄']] },
-  network:   { name:'人脈與轉介紹策略', desc:'合作夥伴、關係經營、轉介紹機會與聯繫計畫。', scope:'customers',
+  network:   { name:'人脈與轉介紹策略', desc:'合作夥伴、關係經營、轉介紹機會與聯繫計畫。', scope:'people',
                ask:'請針對這些人脈：判斷關係深度、我能提供給對方的價值、可能的轉介紹機會（介紹誰、怎麼開口），以及未來 3 個月的聯繫計畫。不要推銷感太重。',
                fields:[['relationship','關係現況'],['value_to_them','我能給對方的價值'],['referral_opportunity','轉介紹機會'],['contact_plan','聯繫計畫'],
                        ['relationship_goal','這次聯絡的目的'],['channel','建議管道'],['message_line','LINE 訊息'],['message_email','Email 內容'],['cadence_note','節奏建議']] },
@@ -3485,36 +3520,49 @@ function renderAIList(){
 ['aiSearch','aiCust','aiStatus'].forEach(id => $(id).addEventListener('input', () => renderAIList()));
 $('aiArch').addEventListener('change', () => renderAIList());
 
-// ---------- 匯出給 GPT ----------
-let axCache = null, axPicked = new Set();
-async function openAIExport(mod){
+// ---------- 匯出中心（revoco.export.v2）：給 GPT ----------
+let axCache = null, axPicked = new Set(), axPplPicked = new Set();
+const AX_PEOPLE_SCOPES = ['people','people_circle','people_all','people_week'];
+const AX_SCOPE_NAME = { people:'選擇的人脈', people_circle:'人脈圈成員', people_all:'全部人脈', people_week:'本週人脈清單', customers:'選擇的客戶', week_deals:'本週商機',
+  won:'已成交過的客戶', dormant:'沉睡客戶', week_plan:'本週計畫名單', week_pack:'本週工作包', suppliers:'工廠／供應商', finance:'財務摘要', none:'不含資料' };
+async function openAIExport(mod, preset){
   $('ax_module').innerHTML = AI_KEYS.map(k => `<option value="${k}">${AI_MODULES[k].name}</option>`).join('');
   const m = mod || aiMod || 'sandbox';
-  $('ax_module').value = m; $('ax_scope').value = AI_MODULES[m].scope; $('ax_ask').value = ''; $('ax_pii').checked = false;
+  $('ax_module').value = m; $('ax_scope').value = preset?.scope || AI_MODULES[m].scope; $('ax_ask').value = ''; $('ax_pii').checked = false; $('ax_mask').checked = true;
+  if (preset?.people) axPplPicked = new Set(preset.people);
   $('ax_pickCat').innerHTML = '<option value="">所有分類</option>' + CATS.map(k => `<option>${k}</option>`).join('');
   $('aiExportModal').classList.remove('hidden');
-  $('ax_size').textContent = '準備資料中…';
+  $('ax_size').textContent = '準備資料中…'; $('ax_scan').innerHTML = ''; axCache = null;
   try {
-    await loadCustWins();
-    const [acts, qm, projs, ins] = await Promise.all([
-      run(sb.from('activities').select('*').order('happened_at', { ascending:false })),
+    await Promise.all([loadCustWins(), loadPeopleMeta(), loadRelData(true)]);
+    const [acts, qm, projs, ins, pays, sqs, pplHist] = await Promise.all([
+      fetchAll('activities'),
       run(sb.from('quote_margin').select('*')), run(sb.from('projects').select('*')),
       run(sb.from('ai_insights').select('*')).catch(() => []),
+      run(sb.from('payments').select('*')).catch(() => []),
+      run(sb.from('supplier_quotes').select('*')).catch(() => []),
+      run(sb.from('people_weekly_plans').select('*').order('week_start', { ascending:false }).range(0, 11)).catch(() => []),
     ]);
+    acts.sort((a, b) => String(b.happened_at || '').localeCompare(String(a.happened_at || '')));
     let plan = null; try { plan = (await run(sb.from('weekly_plans').select('*').eq('week_start', weekRange()[0])))[0]; } catch {}
-    axCache = { acts, qm, projs, ins, plan };
+    axCache = { acts, qm, projs, ins, plan, pays, sqs, pplHist, at: new Date().toISOString() };
   } catch (e) { $('ax_size').textContent = '⚠️ 讀取資料失敗：' + e.message; return; }
+  $('ax_circle').innerHTML = pplCircles.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('') || '<option value="">（還沒有人脈圈）</option>';
+  $('ax_pplCircle').innerHTML = '<option value="">所有人脈圈</option>' + pplCircles.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
   axScopeChanged();
 }
 $('aiExportBtn').onclick = () => openAIExport();
 $('ax_module').addEventListener('change', () => { $('ax_scope').value = AI_MODULES[$('ax_module').value].scope; axScopeChanged(); });
 $('ax_scope').addEventListener('change', axScopeChanged);
 ['ax_ask'].forEach(id => $(id).addEventListener('input', axUpdateSize));
-$('ax_pii').addEventListener('change', axUpdateSize);
+['ax_pii','ax_mask','ax_range','ax_circle'].forEach(id => $(id).addEventListener('change', axUpdateSize));
 function axScopeChanged(){
-  const pick = $('ax_scope').value === 'customers';
-  $('ax_pickWrap').classList.toggle('hidden', !pick);
-  if (pick) { if ($('ax_module').value === 'network' && !axPicked.size) $('ax_pickCat').value = '人脈'; renderAxPick(); }
+  const sc = $('ax_scope').value;
+  $('ax_pickWrap').classList.toggle('hidden', sc !== 'customers');
+  $('ax_pplWrap').classList.toggle('hidden', sc !== 'people');
+  $('ax_circleWrap').classList.toggle('hidden', sc !== 'people_circle');
+  if (sc === 'customers') renderAxPick();
+  if (sc === 'people') renderAxPpl();
   axUpdateSize();
 }
 function renderAxPick(){
@@ -3527,64 +3575,230 @@ function renderAxPick(){
 $('ax_pickSearch').addEventListener('input', renderAxPick);
 $('ax_pickCat').addEventListener('change', renderAxPick);
 $('ax_pickAll').onclick = () => { ($('ax_pickAll').dataset.ids || '').split(',').filter(Boolean).forEach(id => axPicked.add(id)); renderAxPick(); axUpdateSize(); };
+function renderAxPpl(){
+  const kw = $('ax_pplSearch').value.trim().toLowerCase(), ci = $('ax_pplCircle').value;
+  const list = contacts.filter(k => (!ci || asTags(k.circles).includes(ci)) && (!kw || [k.name, personCompany(k), k.title].some(v => String(v || '').toLowerCase().includes(kw))))
+    .sort((a, b) => (axPplPicked.has(b.id) - axPplPicked.has(a.id)) || String(b.last_contact_date || '').localeCompare(String(a.last_contact_date || '')));
+  $('ax_ppl').innerHTML = list.slice(0, 300).map(k => `<label><input type="checkbox" value="${k.id}" ${axPplPicked.has(k.id) ? 'checked' : ''}><b>${esc(k.name)}</b> <span class="muted">${esc(personCompany(k) || '')}</span></label>`).join('') || '<div class="muted small">沒有符合的人脈</div>';
+  $('ax_ppl').querySelectorAll('input').forEach(i => i.onchange = () => { i.checked ? axPplPicked.add(i.value) : axPplPicked.delete(i.value); axUpdateSize(); });
+  $('ax_pplAll').dataset.ids = list.map(k => k.id).join(',');
+  $('ax_pplN').textContent = `已選 ${axPplPicked.size} 位` + (list.length > 300 ? `（列出前 300 位，請用搜尋縮小）` : '');
+}
+$('ax_pplSearch').addEventListener('input', renderAxPpl);
+$('ax_pplCircle').addEventListener('change', renderAxPpl);
+$('ax_pplAll').onclick = () => { ($('ax_pplAll').dataset.ids || '').split(',').filter(Boolean).forEach(id => axPplPicked.add(id)); renderAxPpl(); axUpdateSize(); };
+$('ax_pplNone').onclick = () => { axPplPicked.clear(); renderAxPpl(); axUpdateSize(); };
 
+function axSince(){ const r = $('ax_range').value; return r === 'all' ? '' : addDays(today(), -parseInt(r)); }
+const axInRange = a => { const s = axSince(); return !s || String(a.happened_at || '').slice(0, 10) >= s; };
+function axCurPeopleWeek(){ const ws = defaultPeopleWeek(); return (axCache?.pplHist || []).find(h => h.week_start === ws) || null; }
 function axCustomerIds(scope){
   if (scope === 'customers') return [...axPicked];
-  if (scope === 'week_deals') return [...new Set(deals.filter(d => OPEN_STAGES.includes(d.stage)).map(d => d.customer_id))];
+  if (scope === 'week_deals') return [...new Set(deals.filter(d => OPEN_STAGES.includes(d.stage) && d.customer_id).map(d => d.customer_id))];
   if (scope === 'week_plan') return [...new Set((axCache?.plan?.items || []).map(x => x.id))];
+  if (scope === 'won') return customers.filter(c => custWins[c.id]).map(c => c.id);
+  if (scope === 'dormant') return customers.filter(c => custCat(c) === '沉睡').map(c => c.id);
+  if (scope === 'week_pack') return [...new Set([...axCustomerIds('week_deals'), ...axCustomerIds('week_plan')])];
   return [];
 }
+function axPeopleIds(scope){
+  const live = contacts.filter(k => k.relation_status !== '封存');
+  if (scope === 'people') return [...axPplPicked].filter(id => personById(id));
+  if (scope === 'people_circle') { const ci = $('ax_circle').value; return ci ? live.filter(k => asTags(k.circles).includes(ci)).map(k => k.id) : []; }
+  if (scope === 'people_all') return live.map(k => k.id);
+  if (scope === 'people_week' || scope === 'week_pack') return [...new Set((axCurPeopleWeek()?.items || []).map(x => x.id))].filter(id => personById(id));
+  return [];
+}
+// 依互動紀錄即時計算聯繫次數（不再讀舊的 contact_count 欄位）
+function axActStats(list){
+  const d90 = addDays(today(), -90);
+  return { total: list.length, last_90_days: list.filter(a => String(a.happened_at || '').slice(0, 10) >= d90).length, last_date: list[0] ? String(list[0].happened_at).slice(0, 10) : null };
+}
+const axAct = a => ({ activity_id: a.id, date: String(a.happened_at || '').slice(0, 10), channel: a.channel || null, with: (a.contact_id && personById(a.contact_id)?.name) || a.party || null,
+  contact_id: a.contact_id || null, deal_id: a.deal_id || null, summary: a.summary || null, their_response: a.outcome || null, next_step: a.next_step || null });
+const axDeal = d => ({ deal_id: d.id, title: d.title, stage: d.stage, est_value_twd: d.est_value != null ? Number(d.est_value) : null, probability: d.probability, occasion: d.occasion || null,
+  quantity: d.quantity, needed_by: d.needed_by || null, requirement: d.requirement || null, next_step: d.next_step || null, next_follow_up: d.next_follow_up || null,
+  lost_reason: d.lost_reason || null, source: d.source || null, customer_id: d.customer_id || null, contact_id: d.contact_id || null });
+const axPrevAI = rows => rows.filter(r => !r.archived).sort((a, b) => String(b.analysis_date || '').localeCompare(String(a.analysis_date || ''))).slice(0, 5)
+  .map(r => ({ insight_id: r.id, ref: r.source_ref || null, date: r.analysis_date, module: r.module, title: r.title, strategy: r.strategy || null, next_action: r.next_action, status: r.status,
+    their_reply: r.client_reply || null, what_happened: r.actual_result || null }));
 function packCustomer(c, pii, onlyOpenDeals){
   const X = axCache;
+  const ppl = contacts.filter(k => k.customer_id === c.id), pids = new Set(ppl.map(k => k.id));
+  const allActs = X.acts.filter(a => a.customer_id === c.id || (a.contact_id && pids.has(a.contact_id)));
+  const acts = allActs.filter(axInRange);
   return {
     customer_id: c.id, name: c.name, company_entity: c.company_entity, category: custCat(c),
-    industry: c.industry || null, website: c.website || null, pipeline: c.pipeline || null, prospect_stage: c.prospect_stage || null, tier: c.tier || null,
+    industry: c.industry || null, website: c.website || null, pipeline: c.pipeline || null, prospect_stage: c.prospect_stage || null, tier: c.tier || null, source: c.source || null,
     fit_reason: c.fit_reason || null, research_notes: c.research_notes || null,
-    last_contact_date: c.last_contact_date || null, next_contact_date: c.next_contact_date || null, contact_count: c.contact_count || 0,
-    won_summary: custWins[c.id] ? { deals_won: custWins[c.id].n, revenue_twd: Math.round(custWins[c.id].rev), last_won_date: custWins[c.id].last } : null,
-    contacts: contacts.filter(k => k.customer_id === c.id).map(k => ({ name: k.name, title: k.title || null, is_primary: !!k.is_primary, ...(pii ? { phone: k.phone || null, email: k.email || null } : {}) })),
-    deals: deals.filter(d => d.customer_id === c.id && (!onlyOpenDeals || OPEN_STAGES.includes(d.stage))).map(d => ({
-      deal_id: d.id, title: d.title, stage: d.stage, est_value_twd: d.est_value != null ? Number(d.est_value) : null, probability: d.probability, occasion: d.occasion || null,
-      quantity: d.quantity, needed_by: d.needed_by || null, requirement: d.requirement || null, next_step: d.next_step || null, next_follow_up: d.next_follow_up || null, lost_reason: d.lost_reason || null })),
-    quotes: X.qm.filter(q => q.customer_id === c.id).map(q => ({ quote_no: q.quote_no, status: q.status, issued_at: q.issued_at, total_twd: Math.round(num(q.grand_total_twd)), deal_id: q.deal_id || null })),
-    projects: X.projs.filter(p => p.customer_id === c.id).map(p => ({ name: p.name, stage: p.stage, client_due: p.client_due || null })),
-    activities: X.acts.filter(a => a.customer_id === c.id).slice(0, 20).map(a => ({ date: String(a.happened_at || '').slice(0, 10), channel: a.channel || null, with: a.party || null, summary: a.summary || null, next_step: a.next_step || null })),
-    previous_ai_analysis: X.ins.filter(r => r.customer_id === c.id && !r.archived).slice(0, 5).map(r => ({ date: r.analysis_date, module: r.module, title: r.title, next_action: r.next_action, status: r.status, client_reply: r.client_reply || null, actual_result: r.actual_result || null }))
+    last_contact_date: allActs[0] ? String(allActs[0].happened_at).slice(0, 10) : (c.last_contact_date || null), next_contact_date: c.next_contact_date || null,
+    contact_stats: axActStats(allActs),
+    won_summary: custWins[c.id] ? { deals_won: custWins[c.id].n, revenue_twd: Math.round(custWins[c.id].rev), gross_profit_twd: Math.round(custWins[c.id].profit), last_won_date: custWins[c.id].last } : null,
+    contacts: ppl.map(k => ({ contact_id: k.id, name: k.name, title: k.title || null, is_primary: !!k.is_primary, strength: k.strength || null, stage: k.stage ? P_STAGE_LABEL[k.stage] : null,
+      ...(pii ? { phone: k.phone || k.mobile || null, email: k.email || null, line_id: k.line_id || null } : {}) })),
+    deals: deals.filter(d => (d.customer_id === c.id || (d.contact_id && pids.has(d.contact_id))) && (!onlyOpenDeals || OPEN_STAGES.includes(d.stage))).map(axDeal),
+    quotes: X.qm.filter(q => q.customer_id === c.id).map(q => ({ quote_id: q.id, quote_no: q.quote_no, version: q.version || null, status: q.status, issued_at: q.issued_at, total_twd: Math.round(num(q.grand_total_twd)),
+      margin_pct: q.margin_pct != null ? Number(q.margin_pct) : null, deal_id: q.deal_id || null })),
+    projects: X.projs.filter(p => p.customer_id === c.id).map(p => ({ project_id: p.id, name: p.name, stage: p.stage, client_due: p.client_due || null })),
+    activities: acts.slice(0, 40).map(axAct), activities_in_range: acts.length,
+    previous_ai_analysis: axPrevAI(X.ins.filter(r => r.customer_id === c.id))
   };
 }
-function buildAIExport(){
-  const mod = $('ax_module').value, scope = $('ax_scope').value, m = AI_MODULES[mod];
-  const ids = axCustomerIds(scope);
-  const detailTpl = {}; m.fields.forEach(([k, label]) => setPath(detailTpl, k, `（${label}）`));
+function packPerson(k, pii){
+  const X = axCache;
+  const allActs = X.acts.filter(a => a.contact_id === k.id), acts = allActs.filter(axInRange);
+  const node = r => ({ type: r.type, id: r.id, name: nodeName(r.type, r.id) });
+  const rels = relAll.filter(r => (r.from_type === 'contact' && r.from_id === k.id) || (r.to_type === 'contact' && r.to_id === k.id)).map(r => {
+    const other = r.from_type === 'contact' && r.from_id === k.id ? { type: r.to_type, id: r.to_id } : { type: r.from_type, id: r.from_id };
+    return { relationship_id: r.id, with: node(other), rel_type: r.rel_type, status: r.status, confirmed: r.status === '已確認', source: r.source || null, strength_1to5: r.strength || null, note: r.note || null };
+  });
+  const intro = i => ({ introduction_id: i.id, date: i.intro_date || null, introducer: i.introducer_id ? { contact_id: i.introducer_id, name: personById(i.introducer_id)?.name || null } : { name: i.introducer_name || null },
+    introduced: i.introduced_contact_id ? { contact_id: i.introduced_contact_id, name: personById(i.introduced_contact_id)?.name || null } : null,
+    to: i.to_contact_id ? { contact_id: i.to_contact_id, name: personById(i.to_contact_id)?.name || null } : '我', purpose: i.purpose || null, outcome: i.outcome, deal_id: i.deal_id || null });
+  const pdeals = deals.filter(d => d.contact_id === k.id || (k.customer_id && d.customer_id === k.customer_id && OPEN_STAGES.includes(d.stage)));
   return {
-    schema: 'revoco.export.v1',
-    exported_at: new Date().toISOString(),
-    today: today(),
-    company: { name: 'REVOCO 睿握科技／JULI 鉅立貿易', positioning: [POSITIONING.REVOCO, POSITIONING.JULI], contact_person: MY_NAME },
-    request: { module: mod, module_name: m.name, task: m.ask, my_question: $('ax_ask').value.trim() || null },
-    scope: { type: scope, customer_count: ids.length, week_start: weekRange()[0] },
-    customers: ids.map(id => custById(id)).filter(Boolean).map(c => packCustomer(c, $('ax_pii').checked, scope === 'week_deals')),
-    instructions_for_gpt: [
-      '你是 REVOCO 的業務策略顧問與銷售教練。請只根據 customers 裡的資料分析，研究型問題可以上網查並附來源。',
-      '有資料根據的內容寫進 confirmed_facts；你的判斷與推測寫進 ai_inferences；資料不足、需要我去問客戶或查證的寫進 open_questions。',
-      '絕對不要編造客戶回覆、成交案例、數字、人名或聯絡方式；不確定就寫進 open_questions。',
-      '針對特定客戶的分析，customer_id 必須原樣抄自資料裡的 customer_id，customer_name 一併填上；不是針對特定客戶就填 null。',
-      `module 一律填 "${mod}"。next_action 要具體可執行；due_date 用 YYYY-MM-DD，從今天 ${today()} 起算。`,
-      '每一筆分析給一個 ref（例如 "' + mod + '-' + today().replace(/-/g, '') + '-01"），方便系統避免重複匯入。',
-      '用繁體中文。最後只回覆一個 JSON，放在 ```json 區塊裡，格式完全依照 response_format，不要加其他欄位以外的說明。'
-    ],
-    response_format: {
-      schema: 'revoco.insights.v1', analysis_date: today(), source: 'GPT', module: mod,
-      insights: [{ ref: `${mod}-${today().replace(/-/g, '')}-01`, module: mod, title: '一句話說明這筆分析', customer_id: '抄自資料，沒有就 null', customer_name: '客戶名稱或 null', deal_id: '抄自資料，沒有就 null',
-        confirmed_facts: ['有資料根據的事實'], ai_inferences: ['你的推論'], open_questions: ['需要確認的事'], strategy: '建議策略', next_action: '下一步行動', due_date: today(), details: detailTpl, tags: [] }]
-    }
+    contact_id: k.id, name: k.name, title: k.title || null, department: k.department || null, company: personCompany(k) || null, customer_id: k.customer_id || null,
+    relation_status: k.relation_status || null, strength: k.strength || null, stage: k.stage ? P_STAGE_LABEL[k.stage] : null, source: k.source || null,
+    circles: asTags(k.circles).map(cid => ({ circle_id: cid, name: circleById(cid)?.name || null })).filter(x => x.name),
+    met: [k.met_context, k.met_date].filter(Boolean).join('・') || null,
+    talked_about: k.talked_about || null, interests: k.interests || null, collab_leads: k.collab_leads || null, referral_leads: k.referral_leads || null, notes: k.notes || null, tags: asTags(k.tags),
+    last_contact_date: allActs[0] ? String(allActs[0].happened_at).slice(0, 10) : (k.last_contact_date || null), planned_next: k.next_contact_date || null, next_action: k.next_action || null,
+    contact_stats: axActStats(allActs),
+    can_reach_by: [k.line_id || k.phone || k.mobile ? 'LINE／電話' : null, k.email ? 'Email' : null].filter(Boolean),
+    ...(pii ? { phone: k.phone || k.mobile || null, email: k.email || null, line_id: k.line_id || null } : {}),
+    job_history: affAll.filter(a => a.contact_id === k.id && !a.org_id).map(a => ({ company: a.customer_id ? custById(a.customer_id)?.name || null : a.company_name_raw || null, title: a.title || null, from: a.start_date || null, to: a.is_current ? '現在' : (a.end_date || null) })),
+    org_roles: affAll.filter(a => a.contact_id === k.id && a.org_id).map(a => ({ org: circleById(a.org_id)?.name || null, role: a.title || null })),
+    relationships: rels,
+    introduced_me_to_them: introAll.filter(i => i.introduced_contact_id === k.id).map(intro),
+    they_introduced: introAll.filter(i => i.introducer_id === k.id).map(intro),
+    deals: pdeals.map(axDeal),
+    interactions: acts.slice(0, 30).map(axAct), interactions_in_range: acts.length,
+    previous_strategies: axPrevAI(X.ins.filter(r => r.contact_id === k.id)),
+    weekly_list_history: (X.pplHist || []).flatMap(h => (h.items || []).filter(x => x.id === k.id).map(x => ({ week: h.week_start, goal: x.goal || null, status: x.status || null }))).slice(0, 8)
   };
 }
+function packSupplier(s, pii){
+  const X = axCache;
+  const sq = X.sqs.filter(q => q.supplier_id === s.id && !q.archived);
+  const pj = X.projs.filter(p => p.supplier_id === s.id);
+  const avg = a => { const v = a.filter(x => x != null); return v.length ? Math.round(v.reduce((x, y) => x + Number(y), 0) / v.length * 10) / 10 : null; };
+  return { supplier_id: s.id, name: s.name, short_name: s.short_name || null, type: s.type || null, location: s.location || null, categories: s.categories || [],
+    typical_moq: s.typical_moq ?? null, sample_days: s.sample_days ?? null, lead_days: s.lead_days ?? null, payment_terms: s.payment_terms || null, tax_point_pct: s.tax_point_pct ?? null,
+    certifications: s.certifications || [], ratings: { quality: s.rating_quality ?? null, delivery: s.rating_delivery ?? null, service: s.rating_service ?? null }, notes: s.notes || null,
+    ...(pii ? { contact_name: s.contact_name || null, wechat: s.wechat || null, phone: s.phone || null, email: s.email || null } : {}),
+    factory_quotes: { count: sq.length, latest_date: sq.map(q => String(q.quote_date || q.created_at || '').slice(0, 10)).sort().at(-1) || null,
+      products: [...new Set(sq.map(q => q.product_name).filter(Boolean))].slice(0, 20) },
+    projects: { total: pj.length, open: pj.filter(p => !['已交貨','結案'].includes(p.stage)).length, qc_problems: pj.filter(p => p.qc_result === '有問題').length,
+      late_vs_factory_due: pj.filter(p => p.factory_due && ['已交貨','結案'].includes(p.stage) === false && p.factory_due < today()).length } };
+}
+function packFinance(){
+  const X = axCache, year = today().slice(0, 4);
+  const projQuote = id => { const p = X.projs.find(x => x.id === id); return p ? X.qm.find(q => q.id === p.quote_id) || null : null; };
+  const entityOf = pay => { const p = X.projs.find(x => x.id === pay.project_id); const q = projQuote(pay.project_id); return q?.company_entity || custById(p?.customer_id)?.company_entity || '未分類'; };
+  const out = {};
+  for (const co of ['REVOCO', 'JULI']) {
+    const won = X.qm.filter(q => q.status === '接受' && q.company_entity === co);
+    const wonY = won.filter(q => quoteDate(q, X.projs).slice(0, 4) === year);
+    const months = {}; wonY.forEach(q => { const m = quoteDate(q, X.projs).slice(0, 7); const r = months[m] ||= { revenue_twd: 0, gross_profit_twd: 0, deals: 0 };
+      r.revenue_twd += Math.round(num(q.subtotal_twd) + num(q.client_fees_twd)); r.gross_profit_twd += Math.round(num(q.gross_profit_twd)); r.deals++; });
+    const pays = X.pays.filter(p => entityOf(p) === co && p.status !== '已付');
+    const sum = (arr, cur) => Math.round(arr.filter(p => (p.currency || 'TWD') === cur).reduce((a, p) => a + num(p.amount), 0));
+    const rec = pays.filter(p => p.direction === '收客戶'), pay = pays.filter(p => p.direction === '付工廠');
+    const od = arr => arr.filter(p => p.due_date && p.due_date < today());
+    out[co] = {
+      note: '營收以「報價接受」的未稅金額計（接單金額），尚未區分認列營收與實際成本',
+      won_this_year: { deals: wonY.length, revenue_twd: wonY.reduce((a, q) => a + Math.round(num(q.subtotal_twd) + num(q.client_fees_twd)), 0), gross_profit_twd: wonY.reduce((a, q) => a + Math.round(num(q.gross_profit_twd)), 0) },
+      by_month: Object.entries(months).sort().map(([month, v]) => ({ month, ...v })),
+      receivable_unpaid: { TWD: sum(rec, 'TWD'), CNY: sum(rec, 'CNY'), overdue_items: od(rec).length },
+      payable_unpaid: { TWD: sum(pay, 'TWD'), CNY: sum(pay, 'CNY'), overdue_items: od(pay).length },
+      open_quotes: X.qm.filter(q => q.company_entity === co && ['已送出','議價中','草稿'].includes(q.status)).length,
+      pipeline_open_deals_twd: Math.round(deals.filter(d => OPEN_STAGES.includes(d.stage) && custById(d.customer_id)?.company_entity === co).reduce((a, d) => a + num(d.est_value) * (num(d.probability) || 0) / 100, 0))
+    };
+  }
+  return out;
+}
+// 敏感資訊掃描：身分證字號、銀行帳號、信用卡號、密碼
+const AX_SENS = [
+  ['身分證字號', /\b[A-Z][12]\d{8}\b/g],
+  ['信用卡號', /\b(?:\d{4}[- ]?){3}\d{4}\b/g],
+  ['銀行帳號', /(?:帳號|账号|帳戶|账户|account)[^\d\n]{0,6}\d[\d- ]{8,18}\d/gi],
+  ['密碼', /(?:密碼|密码|password|pwd)\s*[:：=]\s*\S+/gi],
+];
+function axScanMask(obj, mask){
+  const hits = {};
+  const walk = v => {
+    if (typeof v === 'string') { let t = v; for (const [name, re] of AX_SENS) { const m = t.match(re); if (m) { hits[name] = (hits[name] || 0) + m.length; if (mask) t = t.replace(re, `[已遮蔽${name}]`); } } return t; }
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v)) o[k] = walk(x); return o; }
+    return v;
+  };
+  const out = walk(obj);
+  return { out, hits };
+}
+function buildAIExportRaw(){
+  const mod = $('ax_module').value, scope = $('ax_scope').value, m = AI_MODULES[mod], pii = $('ax_pii').checked;
+  const cids = axCustomerIds(scope), pids = axPeopleIds(scope);
+  const detailTpl = {}; m.fields.forEach(([k, label]) => setPath(detailTpl, k, `（${label}）`));
+  const stamp = today().replace(/-/g, '');
+  const data = {
+    schema: 'revoco.export.v2', schema_compat: 'revoco.export.v1',
+    exported_at: axCache.at, data_as_of: today(), today: today(),
+    company: { name: 'REVOCO 睿握科技／JULI 鉅立貿易', positioning: [POSITIONING.REVOCO, POSITIONING.JULI], contact_person: MY_NAME,
+      note: 'REVOCO 與 JULI 是兩家公司，財務與客戶歸屬分開；每位客戶的 company_entity 表示屬於哪一家' },
+    request: { module: mod, module_name: m.name, task: m.ask, my_question: $('ax_ask').value.trim() || null },
+    scope: { type: scope, name: AX_SCOPE_NAME[scope], customer_count: cids.length, people_count: pids.length, interactions_since: axSince() || '全部', week_start: weekRange()[0], people_week_start: defaultPeopleWeek(),
+      ...(scope === 'people_circle' ? { circle: circleById($('ax_circle').value)?.name || null } : {}) },
+  };
+  if (pids.length) data.people = pids.map(personById).filter(Boolean).map(k => packPerson(k, pii));
+  if (cids.length) data.customers = cids.map(id => custById(id)).filter(Boolean).map(c => packCustomer(c, pii, scope === 'week_deals' || scope === 'week_pack'));
+  if (scope === 'week_pack' || scope === 'people_week') {
+    const pw = axCurPeopleWeek();
+    data.people_weekly_plan = pw ? (pw.items || []).map(x => ({ contact_id: x.id, name: personById(x.id)?.name || x.name || null, kind: x.kind || null, reason: x.reason || null, goal: x.goal || null, status: x.status || null })) : [];
+  }
+  if (scope === 'week_pack') {
+    const [ws, we] = weekRange();
+    data.pending_ai_actions = axCache.ins.filter(r => !r.archived && ['待執行','進行中'].includes(r.status) && (!r.due_date || r.due_date <= we))
+      .map(r => ({ insight_id: r.id, title: r.title, next_action: r.next_action, due_date: r.due_date || null, status: r.status, customer_id: r.customer_id || null, contact_id: r.contact_id || null }));
+    data.company_weekly_plan = axCache.plan ? (axCache.plan.items || []).map(x => ({ customer_id: x.id, name: custById(x.id)?.name || null, day: x.day || null, why: x.why || null, done: !!x.done })) : [];
+  }
+  if (scope === 'suppliers') data.suppliers = suppliers.map(s => packSupplier(s, pii));
+  if (scope === 'finance') data.finance = packFinance();
+  const target = pids.length ? 'people' : cids.length ? 'customers' : scope === 'suppliers' ? 'suppliers' : scope === 'finance' ? 'finance' : null;
+  data.instructions_for_gpt = [
+    '你是 REVOCO 的業務策略顧問與銷售教練（同時用 CEO、業務、財務的角度看）。請只根據這份資料分析；研究型問題可以上網查並附來源。',
+    '有資料根據的內容寫進 confirmed_facts；你的判斷與推測寫進 ai_inferences；資料不足、需要我去問或查證的寫進 open_questions。',
+    '絕對不要編造客戶回覆、成交案例、數字、人名或聯絡方式；relationships 裡 confirmed=false 的是「待確認」關係，不要當成事實。',
+    '針對特定的人：contact_id 原樣抄自 people 裡的 contact_id，contact_name 填姓名。針對特定公司：customer_id 原樣抄自資料，customer_name 一併填上。針對商機：deal_id 原樣抄。都不是就填 null。不要自己編 ID。',
+    `module 一律填 "${mod}"。next_action 要具體、這週做得到；due_date 用 YYYY-MM-DD，從今天 ${today()} 起算。valid_until 填這個建議的有效期限（通常 2–4 週內）。`,
+    '人脈經營每週只建議優先 3–5 位最有推進價值的對象，其他的放在 open_questions 或不寫。',
+    `每一筆分析給一個獨一無二的 ref（例如 "${mod}-${stamp}-01"、"${mod}-${stamp}-02"），系統用它避免重複匯入。`,
+    '用繁體中文。最後只回覆一個 JSON，放在 ```json 區塊裡，格式完全依照 response_format。'
+  ];
+  data.response_format = {
+    schema: 'revoco.insights.v1', analysis_date: today(), data_as_of: today(), source: 'GPT', module: mod,
+    insights: [{ ref: `${mod}-${stamp}-01`, module: mod, title: '一句話說明這筆分析',
+      contact_id: target === 'people' ? '抄自 people，沒有就 null' : null, contact_name: target === 'people' ? '姓名或 null' : null,
+      customer_id: '抄自資料，沒有就 null', customer_name: '客戶名稱或 null', deal_id: '抄自資料，沒有就 null',
+      confirmed_facts: ['有資料根據的事實'], ai_inferences: ['你的推論'], open_questions: ['需要確認的事'], strategy: '建議策略', next_action: '下一步行動', due_date: today(), valid_until: addDays(today(), 21),
+      details: target === 'people' ? { ...detailTpl, message_line: '可直接貼到 LINE 的訊息（80 字內，用 [ ] 標出要我補的地方）' } : detailTpl, tags: [] }]
+  };
+  return data;
+}
+function buildAIExport(){ return axScanMask(buildAIExportRaw(), $('ax_mask').checked).out; }
 function axUpdateSize(){
   if (!axCache) return;
-  const scope = $('ax_scope').value, n = axCustomerIds(scope).length;
-  const len = JSON.stringify(buildAIExport()).length;
-  $('ax_size').innerHTML = `包含 ${n} 位客戶的資料，共約 ${fmt(len)} 字。` + (scope !== 'none' && !n ? ' <b style="color:var(--red)">目前沒有選到任何客戶。</b>' : '') + (len > 60000 ? ' <b style="color:var(--yellow)">資料量很大，建議分幾次匯出。</b>' : '');
+  const scope = $('ax_scope').value, nc = axCustomerIds(scope).length, np = axPeopleIds(scope).length;
+  if (scope === 'people') $('ax_pplN').textContent = `已選 ${axPplPicked.size} 位`;
+  const raw = buildAIExportRaw(), { out, hits } = axScanMask(raw, $('ax_mask').checked);
+  const len = JSON.stringify(out).length;
+  const nAct = [...(out.people || []).map(p => p.interactions_in_range), ...(out.customers || []).map(c => c.activities_in_range)].reduce((a, b) => a + (b || 0), 0);
+  const parts = [np ? `${np} 位人脈` : '', nc ? `${nc} 家客戶` : '', out.suppliers ? `${out.suppliers.length} 家工廠` : '', out.finance ? '兩家公司財務摘要' : '', (np || nc) ? `互動紀錄 ${nAct} 筆` : ''].filter(Boolean);
+  const needPick = !['none', 'suppliers', 'finance'].includes(scope) && !np && !nc;
+  $('ax_size').innerHTML = (parts.length ? `包含 ${parts.join('、')}，` : '') + `共約 ${fmt(len)} 字。`
+    + (needPick ? ` <b style="color:var(--red)">${scope === 'people' ? '還沒有勾選任何人。' : scope === 'people_week' ? '本週人脈清單是空的。' : '這個範圍目前沒有資料。'}</b>` : '')
+    + (len > 60000 ? ' <b style="color:var(--yellow)">資料量很大，建議縮短互動紀錄期間，或分幾次匯出。</b>' : '');
+  const hk = Object.entries(hits);
+  $('ax_scan').innerHTML = hk.length ? `<div style="margin:6px 0;padding:8px;border-radius:8px;background:#FFF4E5">⚠️ 發現可能的敏感資訊：${hk.map(([k, n]) => `${k} ${n} 處`).join('、')}。${$('ax_mask').checked ? '已自動遮蔽。' : '<b>目前沒有遮蔽，請確認是否真的要給 GPT。</b>'}</div>` : '';
 }
 async function axText(){ return '請依照下面 JSON 裡的 request 和 instructions_for_gpt 分析，並依 response_format 回覆 JSON：\n\n```json\n' + JSON.stringify(buildAIExport(), null, 2) + '\n```'; }
 $('ax_copy').onclick = async () => {
@@ -3593,7 +3807,7 @@ $('ax_copy').onclick = async () => {
   try { await navigator.clipboard.writeText(t); toast('✅ 已複製，到 ChatGPT 貼上送出'); }
   catch { showPrompt(t); }
 };
-$('ax_download').onclick = () => { if (!axCache) return; downloadBlob(new Blob([JSON.stringify(buildAIExport(), null, 2)], { type:'application/json' }), `REVOCO給GPT_${$('ax_module').value}_${today()}.json`); };
+$('ax_download').onclick = () => { if (!axCache) return; downloadBlob(new Blob([JSON.stringify(buildAIExport(), null, 2)], { type:'application/json' }), `REVOCO給GPT_${$('ax_module').value}_${$('ax_scope').value}_${today()}.json`); };
 
 // ---------- 匯入 GPT 結果 ----------
 let aiReturnPeople = false;
@@ -3660,6 +3874,7 @@ function normalizeInsight(it, top, existingRefs){
   const { c, how } = matchCustomer(isUuid(it.customer_id) ? it.customer_id : null, it.customer_name);
   if (!c && (it.customer_id || it.customer_name)) warn.push(`找不到客戶「${it.customer_name || it.customer_id}」${how === '多個可能' ? '（有多個相似名稱）' : ''}，請手動選或不關聯`);
   if (c && how !== '編號') warn.push(`用${how}比對到「${c.name}」，請確認`);
+  if ((it.contact_id || it.contact_name) && !matchContact(it)) warn.push(`找不到人脈「${it.contact_name || it.contact_id}」，這筆不會掛到任何人身上`);
   const arr = v => Array.isArray(v) ? v.map(x => typeof x === 'string' ? x : JSON.stringify(x)) : (v ? fromLines(v) : []);
   const due = isoDate(it.due_date); if (it.due_date && !due) warn.push('預計執行日期格式看不懂，已留空');
   const details = (it.details && typeof it.details === 'object' && !Array.isArray(it.details)) ? { ...it.details } : {};
@@ -4876,6 +5091,8 @@ async function loadPersonAI(){
 }
 $('pfBack').onclick = async () => { await switchView('prospects'); showPwSub(pwSub === 'pwCompanies' ? 'pwPeople' : pwSub); };
 $('pfExportAI').onclick = () => pwPerson && exportPeopleToClaude([pwPerson.id]);
+$('pfExportFull').onclick = () => pwPerson && openAIExport('network', { scope: 'people', people: [pwPerson.id] });
+$('pwExportCenter').onclick = () => openAIExport('network', { scope: 'people' });
 // ---------- 建立商機（沿用這個人，不重新建人） ----------
 $('pfDealBtn').onclick = () => {
   const k = pwPerson; if (!k) return;
