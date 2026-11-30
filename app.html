@@ -383,7 +383,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
 <!-- ===== 主畫面 ===== -->
 <div id="appView" class="hidden">
   <header>
-    <div class="brand">REVOCO <span style="font-size:10px;font-weight:400;opacity:.6" title="系統版本">v14.3</span></div>
+    <div class="brand">REVOCO <span style="font-size:10px;font-weight:400;opacity:.6" title="系統版本">v14.4</span></div>
     <nav class="tabs">
       <button class="tab" data-view="dash" data-g="home">總覽</button>
       <button class="tab" data-view="plan" data-g="sales">本週計畫</button>
@@ -690,6 +690,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
         <button class="btn btn-sm" id="pfBack">← 人脈清單</button>
         <span class="save-state" id="pfState"></span>
         <button class="btn btn-sm" id="pfEditBtn">編輯資料</button>
+        <button class="btn btn-sm btn-danger" id="pfDelBtn">刪除</button>
         <button class="btn btn-sm btn-primary" id="pfDealBtn">有需求 → 建立商機</button>
       </div>
       <div class="card" id="pfHead"></div>
@@ -927,6 +928,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
       <div><label>負責公司</label><select id="c_company"><option>REVOCO</option><option>JULI</option></select></div>
       <div><label>產業</label><input id="c_industry"></div>
       <div><label>分類</label><select id="c_cat"></select></div>
+      <div><label>開發名單分類</label><select id="c_pipe"><option value="">不在開發名單</option><option value="A">A 舊客戶</option><option value="B">B 已提案</option><option value="C">C 人脈</option><option value="D">D 陌生開發</option></select></div>
       <div style="grid-column:1/-1;margin-top:-6px"><div class="small muted" id="c_catHint"></div></div>
       <div style="grid-column:1/-1"><label>地址</label><input id="c_address"></div>
     </div>
@@ -2452,6 +2454,7 @@ function openCustomer(id, cb){
   const auto = id ? custCatAuto(c) : '潛在';
   $('c_cat').innerHTML = `<option value="">自動判斷（目前：${auto}）</option>` + CATS.map(k => `<option value="${k}">${k}</option>`).join('');
   $('c_cat').value = c.category || ''; cCatHint();
+  $('c_pipe').value = c.pipeline || '';
   $('ct_name').value = ct.name || ''; $('ct_title').value = ct.title || ''; $('ct_phone').value = ct.phone || '';
   $('ct_email').value = ct.email || ''; $('ct_line').value = ct.line_id || '';
   $('custModal').dataset.contactId = ct.id || '';
@@ -2468,6 +2471,8 @@ $('custSaveBtn').onclick = async () => {
   const name = $('c_name').value.trim(); if (!name) { toast('請填公司名稱'); return; }
   const row = { name, tax_id:$('c_tax').value.trim() || null, company_entity:$('c_company').value, industry:$('c_industry').value.trim() || null,
     status: CAT_STATUS[$('c_cat').value] || (custEditing?.status || ($('c_cat').value ? '潛在' : '潛在')), category: $('c_cat').value || null, address:$('c_address').value.trim() || null };
+  const pipe = $('c_pipe').value || null;
+  if (pipe !== (custEditing?.pipeline || null)) { row.pipeline = pipe; row.seq_step = 0; if (pipe && !custEditing?.prospect_stage) row.prospect_stage = pipe === 'D' ? '待研究' : '已聯絡'; }
   try {
     const write = r => custEditing ? run(sb.from('customers').update(r).eq('id', custEditing.id).select().single()) : run(sb.from('customers').insert(r).select().single());
     let c;
@@ -5415,6 +5420,7 @@ async function loadPersonAI(){
   const k = pwPerson; if (!k) return;
   await renderEntityAI($('pfAI'), r => r.contact_id === k.id, '還沒有針對這個人的 AI 分析（按「完整資料匯出」交給 GPT，結果匯回來會掛在這裡）。');
 }
+$('pfDelBtn').onclick = () => { if (!pwPerson) return; pmEditing = pwPerson; $('pm_delete').onclick(); };
 $('pm_delete').onclick = async () => {
   const k = pmEditing; if (!k) return;
   let acts = [], qs = [], ins = [];
