@@ -383,7 +383,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
 <!-- ===== 主畫面 ===== -->
 <div id="appView" class="hidden">
   <header>
-    <div class="brand">REVOCO <span style="font-size:10px;font-weight:400;opacity:.6" title="系統版本">v14.4</span></div>
+    <div class="brand">REVOCO <span style="font-size:10px;font-weight:400;opacity:.6" title="系統版本">v14.5</span></div>
     <nav class="tabs">
       <button class="tab" data-view="dash" data-g="home">總覽</button>
       <button class="tab" data-view="plan" data-g="sales">本週計畫</button>
@@ -407,6 +407,9 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
     <section id="dashView" class="hidden">
       <div class="kpis" id="dKpis"></div>
       <div class="today" id="dTodo"></div>
+      <div class="card" id="wtCard"><div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0;flex:1">工作台任務　<span class="small muted" id="wtCount"></span></h3><button class="btn btn-sm" id="wtNewBtn">＋ 新任務</button></div>
+        <div class="small muted" style="margin:4px 0 6px">AI 建議按「採用」會自動變成任務；做完按「完成」填一句結果，會記進互動紀錄，下次匯出給 GPT 時看得到。</div>
+        <div id="wtList" class="hist"></div></div>
       <div class="grid g2">
         <div class="card"><h3>商機（進行中）</h3><div class="funnel" id="dFunnel"></div></div>
         <div class="card"><h3>進行中的專案</h3><div id="dProjects"></div></div>
@@ -726,6 +729,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
         <div class="card"><h3>人脈網絡</h3><div class="small muted">任職經歷、組織、關係、介紹</div><div id="pfNet"></div></div>
       </div>
       <div class="card"><h3>經營策略卡</h3><div id="pfStrategy"></div></div>
+      <div class="card"><div style="display:flex;align-items:center"><h3 style="margin:0;flex:1">任務</h3><button class="btn btn-sm" id="pfTaskNew">＋ 任務</button></div><div id="pfTasks" class="hist" style="margin-top:6px"></div></div>
       <div class="card"><h3>AI 分析</h3><div id="pfAI" class="hist"></div>
         <button class="btn btn-sm" id="pfExportAI" style="margin-top:8px">匯出這個人給 Claude 寫策略</button>
         <button class="btn btn-sm" id="pfExportFull" style="margin-top:8px">完整資料匯出（匯出中心）</button>
@@ -946,7 +950,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
       <button class="btn btn-primary" id="custSaveBtn">儲存</button>
     </div>
     <div class="hist" id="custHistory"></div>
-    <div id="custAIWrap" class="hidden" style="margin-top:12px"><h3 style="margin:0 0 6px;font-size:14px">AI 分析</h3><div id="custAI" class="hist"></div></div>
+    <div id="custAIWrap" class="hidden" style="margin-top:12px"><div style="display:flex;align-items:center"><h3 style="margin:0 0 6px;font-size:14px;flex:1">任務</h3><button class="btn btn-sm" id="custTaskNew">＋ 任務</button></div><div id="custTasks" class="hist"></div><h3 style="margin:12px 0 6px;font-size:14px">AI 分析</h3><div id="custAI" class="hist"></div></div>
   </div>
 </div>
 
@@ -1051,6 +1055,29 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
   </div>
 </div>
 
+<!-- 工作台任務 -->
+<div class="modal-bg hidden" id="taskModal">
+  <div class="modal">
+    <h3 id="tkTitleH">任務</h3>
+    <div class="grid g2">
+      <div style="grid-column:1/-1"><label>要做什麼 *</label><input id="tk_title" placeholder="例：LINE 傳 3 個案例給子芸"></div>
+      <div><label>哪天做</label><input id="tk_due" type="date"></div>
+      <div><label>狀態</label><select id="tk_status"><option>待辦</option><option>進行中</option><option>完成</option><option>取消</option></select></div>
+      <div><label>人脈</label><input id="tk_contact" list="aiPeopleOpts" placeholder="可空白"></div>
+      <div><label>公司</label><input id="tk_customer" list="customerOptions" placeholder="可空白"></div>
+      <div style="grid-column:1/-1"><label>商機</label><select id="tk_deal"><option value="">（不連商機）</option></select></div>
+      <div style="grid-column:1/-1" id="tk_resultWrap"><label>執行結果（完成時填一句）</label><textarea id="tk_result" placeholder="例：她說年底預算還沒批，1 月再聊；對環保材質有興趣"></textarea></div>
+    </div>
+    <div class="small muted" id="tk_from" style="margin-top:6px"></div>
+    <div class="actions">
+      <button class="btn btn-danger hidden" id="tk_del" style="margin-right:auto">刪除</button>
+      <button class="btn" data-close>取消</button>
+      <button class="btn hidden" id="tk_done">✓ 完成並記錄結果</button>
+      <button class="btn btn-primary" id="tk_save">儲存</button>
+    </div>
+  </div>
+</div>
+
 <!-- 批次貼上 -->
 <div class="modal-bg hidden" id="bulkModal">
   <div class="modal">
@@ -1107,6 +1134,8 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
       <h3 style="margin:18px 0 8px;font-size:14px">報價</h3>
       <div id="dQuoteList" class="small"></div>
       <button class="btn btn-sm" id="dNewQuote" style="margin-top:6px">＋ 從這個商機開報價</button>
+      <div style="display:flex;align-items:center;margin:18px 0 8px"><h3 style="margin:0;font-size:14px;flex:1">任務</h3><button class="btn btn-sm" id="dTaskNew">＋ 任務</button></div>
+      <div id="dTasks" class="hist"></div>
       <h3 style="margin:18px 0 8px;font-size:14px">AI 分析</h3>
       <div id="dAI" class="hist"></div>
       <h3 style="margin:18px 0 8px;font-size:14px">樣品</h3>
@@ -2463,10 +2492,11 @@ function openCustomer(id, cb){
   $('custHistory').innerHTML = '';
   $('custModal').classList.remove('hidden');
   $('custAIWrap').classList.toggle('hidden', !id); $('custAI').innerHTML = '';
-  if (id) { loadCustHistory(c); renderEntityAI($('custAI'), r => r.customer_id === id || (r.contact_id && personById(r.contact_id)?.customer_id === id), '還沒有這家公司的 AI 分析。'); } else $('c_name').focus();
+  if (id) { renderEntityTasks($('custTasks'), t => t.customer_id === id, '還沒有任務。'); loadCustHistory(c); renderEntityAI($('custAI'), r => r.customer_id === id || (r.contact_id && personById(r.contact_id)?.customer_id === id), '還沒有這家公司的 AI 分析。'); } else $('c_name').focus();
 }
 $('newCustBtn').onclick = () => openCustomer(null);
 $('newCustInlineBtn').onclick = () => openCustomer(null, c => { $('f_customer').value = c.name; fillContacts(); markDirty(); });
+$('custTaskNew').onclick = () => custEditing && openTask(null, { customer_id: custEditing.id }, () => renderEntityTasks($('custTasks'), t => t.customer_id === custEditing.id, '還沒有任務。'));
 $('custSaveBtn').onclick = async () => {
   const name = $('c_name').value.trim(); if (!name) { toast('請填公司名稱'); return; }
   const row = { name, tax_id:$('c_tax').value.trim() || null, company_entity:$('c_company').value, industry:$('c_industry').value.trim() || null,
@@ -3070,6 +3100,110 @@ async function seedTasks(p){
 const quoteDate = (q, projs) => projs.find(p => p.quote_id === q.id)?.order_date || q.issued_at || '';
 
 // ================= 總覽 =================
+// ================= 工作台任務（v14.5）=================
+let wtOK = null, wtRows = [], tkEditing = null, tkDefaults = {}, tkAfter = null;
+async function wtReady(){ if (wtOK) return true; try { await run(sb.from('work_tasks').select('*').range(0, 0)); wtOK = true; } catch { wtOK = false; } return wtOK; }
+async function loadTasks(){ if (!(await wtReady())) return (wtRows = []); try { wtRows = await run(sb.from('work_tasks').select('*')); } catch { wtRows = []; } return wtRows; }
+const tkLinks = t => [personById(t.contact_id)?.name, custById(t.customer_id)?.name, deals.find(d => d.id === t.deal_id)?.title].filter(Boolean);
+function tkRow(t){
+  const n = t.due_date ? daysFromToday(t.due_date) : null, open = ['待辦','進行中'].includes(t.status);
+  const due = !t.due_date ? '' : !open ? `<span class="muted">${esc(t.done_at || t.due_date)}</span>` : n < 0 ? `<span class="overdue">過期 ${-n} 天</span>` : n === 0 ? '<span class="muted">今天</span>' : `<span class="muted">${esc(t.due_date.slice(5))}</span>`;
+  return `<div class="hl" data-tk="${t.id}" style="align-items:flex-start;cursor:pointer"><span style="flex:1;min-width:0">${t.insight_id ? '<span class="mtag">AI</span>' : ''}${!open ? `<span class="ist ist-${t.status === '完成' ? '已完成' : '取消'}">${t.status}</span> ` : ''}<b style="${open ? '' : 'text-decoration:' + (t.status === '取消' ? 'line-through' : 'none') + ';color:var(--muted)'}">${esc(t.title)}</b>`
+    + (tkLinks(t).length ? `<div class="small muted">${esc(tkLinks(t).join('・'))}</div>` : '') + (t.result ? `<div class="small">結果：${esc(t.result)}</div>` : '')
+    + `</span><span style="white-space:nowrap;margin-left:6px;text-align:right">${due}${open ? `<br><button class="btn btn-sm" data-done style="margin-top:4px">完成</button>` : ''}</span></div>`;
+}
+function bindTasks(box, after){
+  box.querySelectorAll('[data-tk]').forEach(el => el.onclick = e => {
+    const t = wtRows.find(x => x.id === el.dataset.tk); if (!t) return;
+    openTask(t, null, after, !!e.target.closest('[data-done]'));
+  });
+}
+async function renderEntityTasks(box, filter, emptyMsg, after){
+  if (!box) return;
+  if (!(await wtReady())) { box.innerHTML = '<div class="muted small">要使用任務，請先到 Supabase 執行 19 那份 SQL。</div>'; return; }
+  await loadTasks();
+  const rs = wtRows.filter(filter).sort((a, b) => (['待辦','進行中'].includes(b.status) - ['待辦','進行中'].includes(a.status)) || String(a.due_date || '9999').localeCompare(String(b.due_date || '9999')) || String(b.done_at || '').localeCompare(String(a.done_at || '')));
+  const open = rs.filter(t => ['待辦','進行中'].includes(t.status)), done = rs.filter(t => !['待辦','進行中'].includes(t.status));
+  box.innerHTML = rs.length ? open.map(tkRow).join('') + (done.length ? `<details style="margin-top:6px"><summary class="small muted" style="cursor:pointer">已完成／取消（${done.length}）</summary>${done.slice(0, 20).map(tkRow).join('')}</details>` : '') : `<div class="muted small">${emptyMsg}</div>`;
+  bindTasks(box, after || (() => renderEntityTasks(box, filter, emptyMsg, after)));
+}
+function fillTaskDeals(sel){
+  const cid = findCompany($('tk_customer').value.trim() || '')?.id, pid = personByLabel($('tk_contact').value)?.id;
+  const ds = deals.filter(d => (cid && d.customer_id === cid) || (pid && d.contact_id === pid) || d.id === sel);
+  $('tk_deal').innerHTML = '<option value="">（不連商機）</option>' + ds.map(d => `<option value="${d.id}">${esc(d.title)}（${esc(d.stage)}）</option>`).join('');
+  $('tk_deal').value = sel && ds.some(d => d.id === sel) ? sel : '';
+}
+async function openTask(t, defaults, after, completeNow){
+  if (!(await wtReady())) { toast('要使用任務，請先到 Supabase 執行 19 那份 SQL'); return; }
+  tkEditing = t || null; tkDefaults = defaults || {}; tkAfter = after || null;
+  const v = t || { status: '待辦', due_date: today(), ...tkDefaults };
+  fillAIPeopleOpts();
+  $('tkTitleH').textContent = t ? '任務' : '新任務';
+  $('tk_title').value = v.title || ''; $('tk_due').value = v.due_date || ''; $('tk_status').value = v.status || '待辦';
+  $('tk_contact').value = v.contact_id && personById(v.contact_id) ? personLabel(personById(v.contact_id)) : '';
+  $('tk_customer').value = custById(v.customer_id)?.name || '';
+  fillTaskDeals(v.deal_id); $('tk_result').value = v.result || '';
+  $('tk_del').classList.toggle('hidden', !t); $('tk_done').classList.toggle('hidden', !t || !['待辦','進行中'].includes(t.status));
+  $('tk_from').textContent = v.insight_id ? '這個任務來自一筆已採用的 AI 建議；完成時，結果也會寫回那筆分析。' : '';
+  $('taskModal').classList.remove('hidden');
+  (completeNow ? $('tk_result') : $('tk_title')).focus();
+}
+['tk_contact','tk_customer'].forEach(id => $(id).addEventListener('change', () => {
+  if (id === 'tk_contact') { const k = personByLabel($('tk_contact').value); if (k && !$('tk_customer').value && k.customer_id) $('tk_customer').value = custById(k.customer_id)?.name || ''; }
+  fillTaskDeals($('tk_deal').value);
+}));
+function readTask(){
+  const pv = $('tk_contact').value.trim(), k = pv ? personByLabel(pv) : null, cv = $('tk_customer').value.trim(), c = cv ? findCompany(cv) : null;
+  if (pv && !k) { toast('找不到這個人脈，請從清單選或留空'); return null; }
+  if (cv && !c) { toast('找不到這家公司，請從清單選或留空'); return null; }
+  const title = $('tk_title').value.trim(); if (!title) { toast('請寫要做什麼'); return null; }
+  return { title, due_date: $('tk_due').value || null, status: $('tk_status').value, contact_id: k?.id || null, customer_id: c?.id || k?.customer_id || null, deal_id: $('tk_deal').value || null,
+    result: $('tk_result').value.trim() || null, ...(tkEditing ? {} : { insight_id: tkDefaults.insight_id || null }) };
+}
+async function finishTask(t, row){
+  // 完成：記進互動紀錄、寫回 AI 分析
+  const summary = `完成任務：${row.title}` + (row.result ? `｜結果：${row.result}` : '');
+  try { await run(sb.from('activities').insert({ contact_id: row.contact_id, customer_id: row.customer_id, deal_id: row.deal_id, happened_at: today(), channel: '其他', summary })); } catch {}
+  if (row.contact_id) { const k = personById(row.contact_id); if (k && (!k.last_contact_date || k.last_contact_date < today())) { try { await run(sb.from('contacts').update({ last_contact_date: today() }).eq('id', k.id)); k.last_contact_date = today(); } catch {} } }
+  const iid = t?.insight_id || row.insight_id;
+  if (iid) { try { const r = await run(sb.from('ai_insights').select('*').eq('id', iid).single());
+    const now = new Date().toISOString();
+    await run(sb.from('ai_insights').update({ status: '已完成', actual_result: [r.actual_result, row.result && `${today()}：${row.result}`].filter(Boolean).join('\n') || r.actual_result, history: [...(r.history || []), { at: now, action: '任務完成', fields: row.result ? ['實際執行結果'] : [] }] }).eq('id', iid));
+    const a = aiRows.find(x => x.id === iid); if (a) { a.status = '已完成'; } } catch {} }
+}
+async function saveTask(markDone){
+  const row = readTask(); if (!row) return;
+  const wasOpen = !tkEditing || ['待辦','進行中'].includes(tkEditing.status);
+  if (markDone) row.status = '完成';
+  if (row.status === '完成' && wasOpen) { if (!row.result && !confirm('沒有填執行結果。結果會幫助下次 AI 分析，確定不填嗎？')) { $('tk_result').focus(); return; } row.done_at = today(); }
+  try {
+    if (tkEditing) await run(sb.from('work_tasks').update(row).eq('id', tkEditing.id));
+    else await run(sb.from('work_tasks').insert(row).select());
+    if (row.status === '完成' && wasOpen) await finishTask(tkEditing, row);
+    $('taskModal').classList.add('hidden');
+    toast(row.status === '完成' && wasOpen ? '✅ 已完成，結果記進互動紀錄了' : '✅ 任務已儲存');
+    await loadTasks(); if (tkAfter) tkAfter(); else if (!$('dashView').classList.contains('hidden')) renderDash();
+  } catch (e) { toast('⚠️ ' + e.message); }
+}
+$('tk_save').onclick = () => saveTask(false);
+$('tk_done').onclick = () => saveTask(true);
+$('tk_del').onclick = async () => { if (!tkEditing || !confirm(`刪除任務「${tkEditing.title}」？`)) return;
+  try { await run(sb.from('work_tasks').delete().eq('id', tkEditing.id)); $('taskModal').classList.add('hidden'); toast('已刪除'); await loadTasks(); if (tkAfter) tkAfter(); else renderDash(); } catch (e) { toast('⚠️ ' + e.message); } };
+// AI 建議採用 → 自動建立任務（同一筆建議只建一次）
+async function taskFromInsight(r){
+  if (!r?.next_action || !(await wtReady())) return false;
+  try { const ex = await run(sb.from('work_tasks').select('id').eq('insight_id', r.id)); if (ex.length) return false;
+    await run(sb.from('work_tasks').insert({ title: r.next_action.slice(0, 200), due_date: r.due_date && r.due_date >= today() ? r.due_date : today(), insight_id: r.id, contact_id: r.contact_id || null, customer_id: r.customer_id || personById(r.contact_id)?.customer_id || null, deal_id: r.deal_id || null }).select());
+    return true; } catch { return false; }
+}
+function renderWtCard(){
+  const open = wtRows.filter(t => ['待辦','進行中'].includes(t.status)).sort((a, b) => String(a.due_date || '9999').localeCompare(String(b.due_date || '9999')));
+  const late = open.filter(t => t.due_date && t.due_date < today()).length;
+  $('wtCount').textContent = open.length ? `${open.length} 件待辦${late ? `・${late} 件過期` : ''}` : '';
+  $('wtList').innerHTML = open.length ? open.slice(0, 15).map(tkRow).join('') + (open.length > 15 ? `<div class="small muted">還有 ${open.length - 15} 件</div>` : '') : '<div class="muted small">沒有待辦任務。</div>';
+  bindTasks($('wtList'), () => renderDash());
+}
+$('wtNewBtn').onclick = () => openTask(null, {}, () => renderDash());
 async function renderDash(){
   $('dTodo').innerHTML = '<h3>今天要做的事</h3><div class="muted small">載入中…</div>';
   let qm = [], projs = [], tasks = [], setting = null, plan = null;
@@ -3120,8 +3254,13 @@ async function renderDash(){
     const p = projs.find(x => x.id === t.project_id);
     todo.push({ tag:'專案', text:`${p?.name || ''}：${t.title}（${t.owner}）`, due:t.due_date, go:() => openProject(t.project_id) });
   });
+  await loadTasks(); await aiApprReady();
+  const taskIns = new Set(wtRows.map(t => t.insight_id).filter(Boolean));
+  wtRows.filter(t => ['待辦','進行中'].includes(t.status) && t.due_date && t.due_date <= today())
+    .forEach(t => todo.push({ tag:'任務', text: t.title + (tkLinks(t).length ? `（${tkLinks(t).join('・')}）` : ''), due: t.due_date, go: () => openTask(t, null, () => renderDash()) }));
+  if ($('wtCard')) renderWtCard();
   try {
-    (await run(sb.from('ai_insights').select('*'))).filter(r => !r.archived && ['待執行','進行中'].includes(r.status) && r.due_date && r.due_date <= today())
+    (await run(sb.from('ai_insights').select('*'))).filter(r => !r.archived && aiApproved(r) && !taskIns.has(r.id) && ['待執行','進行中'].includes(r.status) && r.due_date && r.due_date <= today())
       .forEach(r => todo.push({ tag:'AI', text:(custById(r.customer_id)?.name ? custById(r.customer_id).name + '：' : '') + (r.next_action || r.title), due:r.due_date, go:async () => { await switchView('ai'); openAIInsight(r.id); } }));
   } catch {}
   const fu = await loadFollowUps(qm); renderFUCard(fu);
@@ -3262,7 +3401,7 @@ function openDeal(id, preset = {}){
   $('dealModal').classList.remove('hidden');
   $('ds_sent').value = today(); $('ds_item').value = ''; $('ds_to').value = '';
   fillDealIntros(d.introduction_id);
-  if (id) { loadDealQuotes(id); loadDealTimeline(id); loadDealSamples(id); renderEntityAI($('dAI'), r => r.deal_id === id || (!r.deal_id && r.customer_id && r.customer_id === d.customer_id && ['sandbox','war_room','coach'].includes(r.module)), '還沒有這個商機的 AI 分析。'); } else $('d_title').focus();
+  if (id) { renderEntityTasks($('dTasks'), t => t.deal_id === id, '還沒有任務。'); loadDealQuotes(id); loadDealTimeline(id); loadDealSamples(id); renderEntityAI($('dAI'), r => r.deal_id === id || (!r.deal_id && r.customer_id && r.customer_id === d.customer_id && ['sandbox','war_room','coach'].includes(r.module)), '還沒有這個商機的 AI 分析。'); } else $('d_title').focus();
 }
 $('dNewBtn').onclick = () => openDeal(null);
 $('d_stage').addEventListener('change', () => $('d_lostWrap').classList.toggle('hidden', $('d_stage').value !== '流失'));
@@ -3642,7 +3781,7 @@ const apprTag = r => (apprOf(r) === '採用' ? '' : `<span class="ist appr-${app
 const aiUnmatched = r => !!r.details?._unmatched && !r.customer_id && !r.contact_id;
 let aiApprOK = null;
 async function aiApprReady(){
-  if (aiApprOK !== null) return aiApprOK;
+  if (aiApprOK) return true;
   try { await run(sb.from('ai_analysis_runs').select('*').range(0, 0)); aiApprOK = true; }   // 19 SQL 建立的表
   catch { aiApprOK = false; }
   return aiApprOK;
@@ -3675,7 +3814,9 @@ async function aiQuickAppr(id, s){
   if (!r) { toast('找不到這筆分析'); return; }
   const now = new Date().toISOString();
   const patch = { approval_status: s, reviewed_at: now, history: [...(r.history || []), { at: now, action: s }] };
-  try { await run(sb.from('ai_insights').update(patch).eq('id', id)); Object.assign(r, patch); toast(s === '採用' ? '✅ 已採用' : `已標記「${s}」`); }
+  try { await run(sb.from('ai_insights').update(patch).eq('id', id)); Object.assign(r, patch);
+    const made = ['採用','修改後採用'].includes(s) ? await taskFromInsight(r) : false;
+    toast(s === '採用' ? '✅ 已採用' + (made ? '，已排進工作台任務' : '') : `已標記「${s}」`); }
   catch (e) { toast('⚠️ ' + e.message); }
 }
 async function renderEntityAI(box, filter, emptyMsg){
@@ -3774,9 +3915,10 @@ async function openAIExport(mod, preset){
       run(sb.from('supplier_quotes').select('*')).catch(() => []),
       run(sb.from('people_weekly_plans').select('*').order('week_start', { ascending:false }).range(0, 11)).catch(() => []),
     ]);
+    const tks = await run(sb.from('work_tasks').select('*')).catch(() => []);
     acts.sort((a, b) => String(b.happened_at || '').localeCompare(String(a.happened_at || '')));
     let plan = null; try { plan = (await run(sb.from('weekly_plans').select('*').eq('week_start', weekRange()[0])))[0]; } catch {}
-    axCache = { acts, qm, projs, ins, plan, pays, sqs, pplHist, at: new Date().toISOString() };
+    axCache = { acts, qm, projs, ins, plan, pays, sqs, pplHist, tks, at: new Date().toISOString() };
   } catch (e) { $('ax_size').textContent = '⚠️ 讀取資料失敗：' + e.message; return; }
   $('ax_circle').innerHTML = pplCircles.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('') || '<option value="">（還沒有人脈圈）</option>';
   $('ax_pplCircle').innerHTML = '<option value="">所有人脈圈</option>' + pplCircles.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
@@ -3850,6 +3992,8 @@ const axAct = a => ({ activity_id: a.id, date: String(a.happened_at || '').slice
 const axDeal = d => ({ deal_id: d.id, title: d.title, stage: d.stage, est_value_twd: d.est_value != null ? Number(d.est_value) : null, probability: d.probability, occasion: d.occasion || null,
   quantity: d.quantity, needed_by: d.needed_by || null, requirement: d.requirement || null, next_step: d.next_step || null, next_follow_up: d.next_follow_up || null,
   lost_reason: d.lost_reason || null, source: d.source || null, customer_id: d.customer_id || null, contact_id: d.contact_id || null });
+const axTasks = rows => rows.sort((a, b) => String(b.done_at || b.due_date || '').localeCompare(String(a.done_at || a.due_date || ''))).slice(0, 12)
+  .map(t => ({ task_id: t.id, title: t.title, status: t.status, due_date: t.due_date || null, done_at: t.done_at || null, result: t.result || null, from_insight_id: t.insight_id || null, deal_id: t.deal_id || null }));
 const axPrevAI = rows => rows.filter(r => !r.archived).sort((a, b) => String(b.analysis_date || '').localeCompare(String(a.analysis_date || ''))).slice(0, 5)
   .map(r => ({ insight_id: r.id, ref: r.source_ref || null, date: r.analysis_date, module: r.module, title: r.title, strategy: r.strategy || null, next_action: r.next_action, status: r.status,
     their_reply: r.client_reply || null, what_happened: r.actual_result || null }));
@@ -3872,7 +4016,8 @@ function packCustomer(c, pii, onlyOpenDeals){
       margin_pct: q.margin_pct != null ? Number(q.margin_pct) : null, deal_id: q.deal_id || null })),
     projects: X.projs.filter(p => p.customer_id === c.id).map(p => ({ project_id: p.id, name: p.name, stage: p.stage, client_due: p.client_due || null })),
     activities: acts.slice(0, 40).map(axAct), activities_in_range: acts.length,
-    previous_ai_analysis: axPrevAI(X.ins.filter(r => r.customer_id === c.id))
+    previous_ai_analysis: axPrevAI(X.ins.filter(r => r.customer_id === c.id)),
+    tasks: axTasks((X.tks || []).filter(t => t.customer_id === c.id || (t.contact_id && pids.has(t.contact_id))))
   };
 }
 function packPerson(k, pii){
@@ -3905,6 +4050,7 @@ function packPerson(k, pii){
     deals: pdeals.map(axDeal),
     interactions: acts.slice(0, 30).map(axAct), interactions_in_range: acts.length,
     previous_strategies: axPrevAI(X.ins.filter(r => r.contact_id === k.id)),
+    tasks: axTasks((X.tks || []).filter(t => t.contact_id === k.id)),
     weekly_list_history: (X.pplHist || []).flatMap(h => (h.items || []).filter(x => x.id === k.id).map(x => ({ week: h.week_start, goal: x.goal || null, status: x.status || null }))).slice(0, 8)
   };
 }
@@ -4002,6 +4148,7 @@ function buildAIExportRaw(){
     '針對特定的人：contact_id 原樣抄自 people 裡的 contact_id，contact_name 填姓名。針對特定公司：customer_id 原樣抄自資料，customer_name 一併填上。針對商機：deal_id 原樣抄。都不是就填 null。不要自己編 ID。',
     `module 一律填 "${mod}"。next_action 要具體、這週做得到；due_date 用 YYYY-MM-DD，從今天 ${today()} 起算。valid_until 填這個建議的有效期限（通常 2–4 週內）。`,
     '人脈經營每週只建議優先 3–5 位最有推進價值的對象，其他的放在 open_questions 或不寫。',
+    'tasks 是我實際做過的事和結果、previous_strategies／previous_ai_analysis 是之前的建議：請先檢討上次建議有沒有做、結果如何，再給新建議，不要重複已經做過或被拒絕的建議。',
     `每一筆分析給一個獨一無二的 ref（例如 "${mod}-${stamp}-01"、"${mod}-${stamp}-02"），系統用它避免重複匯入。`,
     '用繁體中文。最後只回覆一個 JSON，放在 ```json 區塊裡，格式完全依照 response_format。'
   ];
@@ -4257,6 +4404,7 @@ function renderAIApprBar(r, exists){
   bar.querySelectorAll('[data-appr]').forEach(b => b.onclick = () => aiSaveInsight(b.dataset.appr));
 }
 $('ai_save').onclick = () => aiSaveInsight(null);
+$('dTaskNew').onclick = () => dealEditing && openTask(null, { deal_id: dealEditing.id, customer_id: dealEditing.customer_id, contact_id: dealEditing.contact_id || null }, () => renderEntityTasks($('dTasks'), t => t.deal_id === dealEditing.id, '還沒有任務。'));
 async function aiSaveInsight(appr){
   const title = $('ai_title').value.trim(); if (!title) { toast('請填標題'); return; }
   const cname = $('ai_customer').value.trim(); const c = cname ? custByName(cname) : null;
@@ -4296,7 +4444,9 @@ async function aiSaveInsight(appr){
       try { await run(sb.from('ai_insights').insert(row).select()); }
       catch (e) { if (!isV19ColErr(e)) throw e; aiApprOK = false; await run(sb.from('ai_insights').insert(stripV19(row)).select()); }
     }
-    $('aiModal').classList.add('hidden'); toast(appr ? (appr === '採用' || appr === '修改後採用' ? `✅ 已${appr}` : `已標記「${appr}」`) : '✅ 已儲存');
+    let made = false;
+    if (appr === '採用' || appr === '修改後採用') { const id2 = aiEditing?.id; if (id2) { try { made = await taskFromInsight(await run(sb.from('ai_insights').select('*').eq('id', id2).single())); } catch {} } }
+    $('aiModal').classList.add('hidden'); toast(appr ? (appr === '採用' || appr === '修改後採用' ? `✅ 已${appr}` + (made ? '，已排進工作台任務' : '') : `已標記「${appr}」`) : '✅ 已儲存');
     if (!$('aiView').classList.contains('hidden')) renderAI();
   } catch (e) { toast('⚠️ 儲存失敗：' + e.message); }
 }
@@ -5418,8 +5568,10 @@ function renderPersonDeals(){
 }
 async function loadPersonAI(){
   const k = pwPerson; if (!k) return;
+  renderEntityTasks($('pfTasks'), t => t.contact_id === k.id, '還沒有任務。');
   await renderEntityAI($('pfAI'), r => r.contact_id === k.id, '還沒有針對這個人的 AI 分析（按「完整資料匯出」交給 GPT，結果匯回來會掛在這裡）。');
 }
+$('pfTaskNew').onclick = () => pwPerson && openTask(null, { contact_id: pwPerson.id, customer_id: pwPerson.customer_id || null }, () => loadPersonAI());
 $('pfDelBtn').onclick = () => { if (!pwPerson) return; pmEditing = pwPerson; $('pm_delete').onclick(); };
 $('pm_delete').onclick = async () => {
   const k = pmEditing; if (!k) return;
