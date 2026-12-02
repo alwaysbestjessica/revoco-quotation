@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 業務戰情中心</title>
+<link rel="stylesheet" href="ai-intelligence.css">
+</head>
+<body>
+<div class="demo-bar" role="note">示範資料・尚未連線正式資料庫・不會讀寫營運平台</div>
+
+<header class="top">
+  <div class="top-in">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">R</span>
+      <div><div class="brand-name">REVOCO</div><div class="brand-sub">AI 業務戰情中心</div></div>
+    </div>
+    <a class="back" href="https://alwaysbestjessica.github.io/revoco-quotation/app.html" title="回到營運平台">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>營運平台</span>
+    </a>
+  </div>
+  <div class="top-in tools">
+    <div class="week" aria-label="週次切換">
+      <button class="icon-btn" id="wkPrev" aria-label="上一週"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="week-label" id="wkLabel" aria-label="選擇週次"></button>
+      <button class="icon-btn" id="wkNext" aria-label="下一週"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button class="chip-btn" id="wkNow">本週</button>
+    </div>
+    <form class="search" id="searchForm" role="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+      <input id="q" type="search" placeholder="搜尋企業、關鍵字、報告…" autocomplete="off">
+    </form>
+  </div>
+</header>
+
+<main id="view" class="wrap" tabindex="-1"></main>
+
+<nav class="tabbar" aria-label="主要頁面">
+  <a href="#home" data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg><span>今日</span></a>
+  <a href="#modules" data-tab="modules"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg><span>模組</span></a>
+  <a href="#history" data-tab="history"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span>歷週</span></a>
+  <a href="#about" data-tab="about"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8v.01"/></svg><span>說明</span></a>
+</nav>
+
+<div class="sheet hidden" id="weekSheet" role="dialog" aria-modal="true" aria-labelledby="weekSheetT">
+  <div class="sheet-card">
+    <div class="sheet-head"><h3 id="weekSheetT">選擇週次</h3><button class="icon-btn" data-close aria-label="關閉"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="sheet-filters"><select id="wsYear" aria-label="年度"></select><select id="wsMonth" aria-label="月份"></select></div>
+    <div id="wsList"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="ai-intelligence.js"></script>
+</body>
+</html>
