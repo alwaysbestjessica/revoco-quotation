@@ -386,7 +386,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
 <div id="appView" class="hidden">
   <button class="qlFab" id="qlFab" title="快速記錄一次互動">＋ 記錄</button>
   <header>
-    <div class="brand">REVOCO <span style="font-size:10px;font-weight:400;opacity:.6" title="系統版本">v15.0</span></div>
+    <div class="brand">REVOCO <span style="font-size:10px;font-weight:400;opacity:.6" title="系統版本">v15.1</span></div>
     <nav class="tabs">
       <button class="tab" data-view="dash" data-g="home">總覽</button>
       <button class="tab" data-view="plan" data-g="sales">本週計畫</button>
@@ -413,6 +413,10 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
       <div class="card" id="wtCard"><div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0;flex:1">工作台任務　<span class="small muted" id="wtCount"></span></h3><button class="btn btn-sm" id="wtNewBtn">＋ 新任務</button></div>
         <div class="small muted" style="margin:4px 0 6px">AI 建議按「採用」會自動變成任務；做完按「完成」填一句結果，會記進互動紀錄，下次匯出給 GPT 時看得到。</div>
         <div id="wtList" class="hist"></div></div>
+      <div class="card" id="mcCard"><div style="display:flex;align-items:center;gap:6px"><button class="btn btn-sm" id="mcPrev">‹</button><h3 style="margin:0;flex:1;text-align:center" id="mcTitle">本月紀錄</h3><button class="btn btn-sm" id="mcNext">›</button></div>
+        <div class="small muted" style="margin:4px 0 6px;text-align:center" id="mcSum"></div>
+        <div id="mcGrid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px"></div>
+        <div id="mcDay" style="margin-top:8px"></div></div>
       <div class="grid g2">
         <div class="card"><h3>商機（進行中）</h3><div class="funnel" id="dFunnel"></div></div>
         <div class="card"><h3>進行中的專案</h3><div id="dProjects"></div></div>
@@ -617,7 +621,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
       <div class="card" id="wrCard"></div>
       <div class="theme" id="planTheme"></div>
       <div id="planList"></div>
-      <p class="small muted">依《REVOCO 業務開發手冊》自動排出：過期的優先、A 舊客戶 3 位、B 已提案 3 位、C 人脈 2 位、D 新開發 3 家。每週一第一次打開時會把這週的名單存起來，之後可以從左上角選單翻看過去每一週的完成情況。「重新排程」會把新到期的人補進來，已排的人不會被拿掉。</p>
+      <p class="small muted">下面這份<b>公司清單是系統依聯絡節奏自動排的</b>（不用接 API，也不用 GPT）；「重新排程」只會重排這份清單，不會動到上面的目標與復盤。依《REVOCO 業務開發手冊》自動排出：過期的優先、A 舊客戶 3 位、B 已提案 3 位、C 人脈 2 位、D 新開發 3 家。每週一第一次打開時會把這週的名單存起來，之後可以從左上角選單翻看過去每一週的完成情況。「重新排程」會把新到期的人補進來，已排的人不會被拿掉。</p>
     </section>
 
     <!-- 客戶開發 -->
@@ -1065,6 +1069,26 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
     <p class="small muted" style="margin-top:0">下面這些人只記了公司名稱。勾選要處理的公司，系統裡已經有的會直接連上，沒有的會建立新公司再連上。同一家公司的人會放在一起。</p>
     <div class="pick" id="looseList" style="max-height:50vh"></div>
     <div class="actions"><button class="btn" data-close>取消</button><button class="btn btn-primary" id="looseOk">連到公司</button></div>
+  </div>
+</div>
+
+<!-- 今天要做的事：完成 -->
+<div class="modal-bg hidden" id="doneModal">
+  <div class="modal">
+    <h3 id="dnTitle">完成</h3>
+    <div class="small muted" id="dnInfo" style="margin:-4px 0 8px"></div>
+    <div class="grid g2">
+      <div id="dnChWrap"><label>方式</label><select id="dn_channel"><option>Line</option><option>見面</option><option>電話</option><option>Email</option><option>微信</option><option>拜訪</option><option>其他</option></select></div>
+      <div id="dnOutWrap"><label>對方回應</label><select id="dn_outcome"><option value="">還不知道</option><option>有回應</option><option>已讀未回</option><option>沒回應</option></select></div>
+      <div style="grid-column:1/-1"><label>結果（一句話）</label><textarea id="dn_result" placeholder="例：她說年底預算還沒批，1 月再聊；對環保材質有興趣"></textarea></div>
+      <div style="grid-column:1/-1" id="dnNextWrap"><label>下一步（沒有就空白）</label><input id="dn_next" placeholder="例：1 月初傳 3 個環保材質案例"></div>
+      <div id="dnDateWrap"><label id="dnDateLabel">下次日期</label><input id="dn_date" type="date"><div class="small muted" id="dnDateHint"></div></div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="dn_open" style="margin-right:auto">打開詳細頁</button>
+      <button class="btn" data-close>取消</button>
+      <button class="btn btn-primary" id="dn_save">✓ 完成</button>
+    </div>
   </div>
 </div>
 
@@ -3003,7 +3027,7 @@ const WR_T = [['contacts','聯絡幾位（人或公司）'],['meetings','見面�
 async function weekActuals(ws){
   const we = addDays(ws, 6), inW = d => { const x = String(d || '').slice(0, 10); return x >= ws && x <= we; };
   let acts = [], qm = [], projs = [], tks = [];
-  try { [acts, qm, projs] = await Promise.all([run(sb.from('activities').select('*')), run(sb.from('quote_margin').select('*')), run(sb.from('projects').select('*'))]); } catch {}
+  try { [acts, qm, projs] = await Promise.all([fetchAll('activities'), run(sb.from('quote_margin').select('*')), run(sb.from('projects').select('*'))]); } catch {}
   try { tks = await run(sb.from('work_tasks').select('*')); } catch {}
   const wa = acts.filter(a => inW(a.happened_at));
   const who = new Set(wa.map(a => a.contact_id ? 'k' + a.contact_id : a.customer_id ? 'c' + a.customer_id : null).filter(Boolean));
@@ -3029,8 +3053,8 @@ async function renderWeeklyReview(ws){
   box.innerHTML = `<div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0;flex:1">${isPast ? '這週的' : '本週'}目標與復盤　<span class="small muted">${ws.slice(5)}～${addDays(ws, 6).slice(5)}</span></h3>${wrRow?.reviewed_at ? '<span class="ist ist-已完成">已復盤</span>' : ''}</div>
     ${remind ? '<div class="small" style="color:var(--yellow);font-weight:600;margin-top:4px">週末了，花 5 分鐘回顧一下這週吧。</div>' : ''}
     <div class="grid g2" style="margin-top:8px">
-      <div style="grid-column:1/-1"><b class="small">實際進度（系統自動算）</b>${WR_T.map(([k]) => bar(k)).join('')}<div class="small muted">完成任務 ${act.tasks_done} 件・成交 ${act.deals_won} 筆</div></div>
-      <div style="grid-column:1/-1"><b class="small">本週目標</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px">${WR_T.map(([k, l]) => `<div><label style="font-size:12px">${l.replace('（人或公司）', '')}</label><input type="number" min="0" id="wr_${k}" value="${t[k] ?? ''}"></div>`).join('')}</div></div>
+      <div style="grid-column:1/-1"><b class="small">實際進度</b> <span class="small muted">系統依你這週在系統裡的紀錄自動算（不用 API）：記錄聯絡、見面、送報價、成交時就會增加</span>${WR_T.map(([k]) => bar(k)).join('')}<div class="small muted">完成任務 ${act.tasks_done} 件・成交 ${act.deals_won} 筆</div></div>
+      <div style="grid-column:1/-1"><b class="small">本週目標</b> <span class="small muted">你自己填</span><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px">${WR_T.map(([k, l]) => `<div><label style="font-size:12px">${l.replace('（人或公司）', '')}</label><input type="number" min="0" id="wr_${k}" value="${t[k] ?? ''}"></div>`).join('')}</div></div>
       <div style="grid-column:1/-1"><label>這週想完成的事</label><textarea id="wr_goals" placeholder="例：約到芝初 PM 見面；把 3 家 B 類客戶的報價追完">${esc(wrRow?.goals || '')}</textarea></div>
     </div>
     <details style="margin-top:8px" ${remind || wrRow?.reviewed_at ? 'open' : ''}><summary style="cursor:pointer;font-weight:600" class="small">週末復盤</summary>
@@ -3224,6 +3248,105 @@ async function seedTasks(p){
 const quoteDate = (q, projs) => projs.find(p => p.quote_id === q.id)?.order_date || q.issued_at || '';
 
 // ================= 總覽 =================
+// ================= 今天要做的事：統一「完成」（v15.1）=================
+let dnCur = null;
+function openDone(t){
+  if (t.tag === '跟進') { openFU(t.ref); return; }   // 報價／交期／收付款跟進有自己的訊息草稿與完成流程
+  dnCur = t; const r = t.ref;
+  const contactish = ['人脈','公司','商機'].includes(t.tag);
+  $('dnTitle').textContent = `完成：${t.tag}`; $('dnInfo').textContent = t.text;
+  $('dnChWrap').classList.toggle('hidden', !contactish); $('dnOutWrap').classList.toggle('hidden', !contactish);
+  $('dnNextWrap').classList.toggle('hidden', t.tag === '專案'); $('dnDateWrap').classList.toggle('hidden', t.tag === '專案');
+  $('dn_result').value = ''; $('dn_outcome').value = ''; $('dn_next').value = ''; $('dn_channel').value = 'Line';
+  let d = '', hint = '';
+  if (t.tag === '人脈') { const c = cadenceDays(r.strength); d = addDays(today(), c || 30); hint = c ? `依「${strL(r.strength)}」節奏 ${c} 天` : '預設 30 天後'; }
+  if (t.tag === '公司') { const st = stepOf(r), nx = SEQ[r.pipeline] ? { ...r, seq_step: (r.seq_step || 0) + 1 } : null, nst = nx ? stepOf(nx) : null;
+    d = addDays(today(), st?.gap || 30); hint = st ? `依 ${r.pipeline} 類節奏 ${st.gap} 天` + (nst ? `；下一步建議：${nst.purpose}` : '') : '預設 30 天後';
+    if (nst && !$('dn_next').value) $('dn_next').placeholder = '例：' + nst.purpose; }
+  if (t.tag === '商機') { d = addDays(today(), 7); hint = '預設 7 天後再跟進'; }
+  if (['任務','AI'].includes(t.tag)) { hint = '有寫下一步才會用到：會變成一筆新任務'; }
+  $('dnDateLabel').textContent = ['任務','AI'].includes(t.tag) ? '下一步哪天做' : t.tag === '商機' ? '下次跟進日' : '下次聯絡日';
+  $('dn_date').value = d; $('dnDateHint').textContent = hint;
+  $('doneModal').classList.remove('hidden'); $('dn_result').focus();
+}
+$('dn_open').onclick = () => { $('doneModal').classList.add('hidden'); dnCur?.go(); };
+$('dn_save').onclick = async () => {
+  const t = dnCur; if (!t) return; const r = t.ref;
+  const result = $('dn_result').value.trim(), next = $('dn_next').value.trim() || null, date = $('dn_date').value || null, ch = $('dn_channel').value, outcome = $('dn_outcome').value || null;
+  if (!result && !confirm('沒有寫結果。結果會記進本月紀錄，也會幫助之後的 AI 分析。確定不寫嗎？')) { $('dn_result').focus(); return; }
+  const summary = `完成：${t.text}` + (result ? `｜結果：${result}` : '');
+  $('dn_save').disabled = true;
+  try {
+    if (t.tag === '人脈') {
+      await insertActivity({ contact_id: r.id, customer_id: r.customer_id || null, happened_at: today(), channel: ch, summary: result || summary, next_step: next, ...(outcome ? { outcome } : {}) });
+      const patch = { last_contact_date: today(), next_contact_date: date, next_action: next, ...stageBump(r, outcome) };
+      await run(sb.from('contacts').update(patch).eq('id', r.id)); Object.assign(r, patch);
+      const c = custById(r.customer_id); if (c && (!c.last_contact_date || c.last_contact_date < today())) { try { await run(sb.from('customers').update({ last_contact_date: today() }).eq('id', c.id)); } catch {} }
+      if (isLead(r) && (outcome === '有回應' || ['見面','拜訪'].includes(ch))) await promoteLeads([r.id], `${r.name} 有回應了。`);
+    }
+    if (t.tag === '公司') {
+      const st = stepOf(r), seq = SEQ[r.pipeline], i = r.seq_step || 0;
+      await insertActivity({ customer_id: r.id, happened_at: today(), channel: ch, summary: (st ? st.purpose + '：' : '') + (result || '已聯絡'), next_step: next, ...(outcome ? { outcome } : {}) });
+      const patch = { last_contact_date: today(), contact_count: (r.contact_count || 0) + 1, next_contact_date: date };
+      if (seq) { const last = !seq.loop && i >= seq.steps.length - 1; if (last && r.pipeline === 'B') { patch.pipeline = 'C'; patch.seq_step = 0; } else if (last && r.pipeline === 'D') patch.seq_step = 0; else patch.seq_step = i + 1; }
+      if (outcome === '有回應') patch.prospect_stage = '有回應'; else if (['待研究','已研究'].includes(r.prospect_stage)) patch.prospect_stage = '已聯絡';
+      if (r.status === '潛在') patch.status = '開發中';
+      await run(sb.from('customers').update(patch).eq('id', r.id));
+      if (outcome === '有回應') { const leads = contacts.filter(k => k.customer_id === r.id && isLead(k)).map(k => k.id); if (leads.length) await promoteLeads(leads, `「${r.name}」有回應了。`); }
+    }
+    if (t.tag === '商機') {
+      await insertActivity({ deal_id: r.id, customer_id: r.customer_id || null, contact_id: r.contact_id || null, happened_at: today(), channel: ch, summary: result || summary, next_step: next, ...(outcome ? { outcome } : {}) });
+      await run(sb.from('deals').update({ next_step: next, next_follow_up: date }).eq('id', r.id));
+    }
+    if (t.tag === '任務') {
+      const row = { title: r.title, status: '完成', result: result || null, done_at: today(), contact_id: r.contact_id, customer_id: r.customer_id, deal_id: r.deal_id, insight_id: r.insight_id };
+      await run(sb.from('work_tasks').update({ status: '完成', result: row.result, done_at: today() }).eq('id', r.id));
+      await finishTask(r, row);
+      if (next) await run(sb.from('work_tasks').insert({ title: next.slice(0, 200), due_date: date || addDays(today(), 3), contact_id: r.contact_id, customer_id: r.customer_id, deal_id: r.deal_id }).select());
+    }
+    if (t.tag === 'AI') {
+      const now = new Date().toISOString();
+      await run(sb.from('ai_insights').update({ status: '已完成', actual_result: [r.actual_result, result && `${today()}：${result}`].filter(Boolean).join('\n') || r.actual_result, history: [...(r.history || []), { at: now, action: '完成（總覽）' }] }).eq('id', r.id));
+      await insertActivity({ contact_id: r.contact_id || null, customer_id: r.customer_id || personById(r.contact_id)?.customer_id || null, deal_id: r.deal_id || null, happened_at: today(), channel: '其他', summary: `完成 AI 建議：${r.next_action || r.title}` + (result ? `｜結果：${result}` : '') });
+      if (next && await wtReady()) await run(sb.from('work_tasks').insert({ title: next.slice(0, 200), due_date: date || addDays(today(), 3), contact_id: r.contact_id || null, customer_id: r.customer_id || null, deal_id: r.deal_id || null }).select());
+    }
+    if (t.tag === '專案') {
+      await run(sb.from('project_tasks').update({ status: '完成', done_at: today() }).eq('id', r.id));
+      await insertActivity({ customer_id: r._proj?.customer_id || null, happened_at: today(), channel: '其他', summary: `專案「${r._proj?.name || ''}」完成：${r.title}` + (result ? `｜${result}` : '') });
+    }
+    $('doneModal').classList.add('hidden');
+    toast('✅ 已完成，記進本月紀錄' + (date && ['人脈','公司','商機'].includes(t.tag) ? `；下次 ${date.slice(5)}` : '') + (next && ['任務','AI'].includes(t.tag) ? '；下一步已排成任務' : ''));
+    await loadMasters(); renderDash();
+  } catch (e) { toast('⚠️ ' + e.message); }
+  finally { $('dn_save').disabled = false; }
+};
+// ================= 本月紀錄（月曆）=================
+let mcMonth = null, mcActs = null, mcSel = null;
+async function renderMonthCal(reload){
+  if (!$('mcGrid')) return;
+  if (!mcMonth) mcMonth = today().slice(0, 7);
+  if (!mcActs || reload !== false) { try { mcActs = await fetchAll('activities'); } catch { mcActs = []; } }
+  const [y, m] = mcMonth.split('-').map(Number), first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), pad = first.getDay();
+  const byDay = {}; mcActs.forEach(a => { const d = String(a.happened_at || '').slice(0, 10); if (d.slice(0, 7) === mcMonth) (byDay[d] ||= []).push(a); });
+  const total = Object.values(byDay).reduce((x, l) => x + l.length, 0), activeDays = Object.keys(byDay).length;
+  $('mcTitle').textContent = `${y} 年 ${m} 月紀錄`;
+  $('mcSum').textContent = total ? `這個月記了 ${total} 筆、有 ${activeDays} 天有動作` : '這個月還沒有紀錄';
+  const cells = ['日','一','二','三','四','五','六'].map(w => `<div class="small muted" style="text-align:center">${w}</div>`);
+  for (let i = 0; i < pad; i++) cells.push('<div></div>');
+  for (let d = 1; d <= days; d++) {
+    const ds = `${mcMonth}-${String(d).padStart(2, '0')}`, n = (byDay[ds] || []).length, isT = ds === today(), sel = ds === mcSel;
+    const bg = n >= 5 ? '#3E6B4C' : n >= 3 ? '#7FA58A' : n >= 1 ? '#CFE3D6' : '#F4F4F2';
+    cells.push(`<div data-day="${ds}" style="cursor:pointer;border-radius:8px;padding:4px 0;text-align:center;background:${bg};color:${n >= 3 ? '#fff' : 'inherit'};${isT ? 'outline:2px solid #E8743B;' : ''}${sel ? 'box-shadow:0 0 0 2px #2C3830 inset;' : ''}"><div class="small" style="font-weight:600">${d}</div><div style="font-size:11px;min-height:14px">${n || ''}</div></div>`);
+  }
+  $('mcGrid').innerHTML = cells.join('');
+  $('mcGrid').querySelectorAll('[data-day]').forEach(el => el.onclick = () => { mcSel = el.dataset.day; renderMonthCal(false); });
+  const list = mcSel && mcSel.slice(0, 7) === mcMonth ? (byDay[mcSel] || []) : [];
+  $('mcDay').innerHTML = !mcSel || mcSel.slice(0, 7) !== mcMonth ? '<div class="small muted" style="text-align:center">點某一天，看那天做了什麼</div>'
+    : `<b class="small">${mcSel.slice(5).replace('-', '/')}（${list.length} 筆）</b>` + (list.length ? list.map(a => { const who = [personById(a.contact_id)?.name, custById(a.customer_id)?.name].filter(Boolean).join('・');
+      return `<div class="hl" style="align-items:flex-start"><span style="flex:1"><span class="small muted">${esc([a.channel, a.purpose, who].filter(Boolean).join('・'))}</span><div class="small">${esc(a.summary || '')}</div>${a.next_step ? `<div class="small muted">下一步：${esc(a.next_step)}</div>` : ''}</span></div>`; }).join('') : '<div class="small muted">這天沒有紀錄</div>');
+}
+$('mcPrev').onclick = () => { const [y, m] = mcMonth.split('-').map(Number); const d = new Date(y, m - 2, 1); mcMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; mcSel = null; renderMonthCal(false); };
+$('mcNext').onclick = () => { const [y, m] = mcMonth.split('-').map(Number); const d = new Date(y, m, 1); mcMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; mcSel = null; renderMonthCal(false); };
 // ================= 工作台任務（v14.5）=================
 let wtOK = null, wtRows = [], tkEditing = null, tkDefaults = {}, tkAfter = null;
 async function wtReady(){ if (wtOK) return true; try { await run(sb.from('work_tasks').select('*').range(0, 0)); wtOK = true; } catch { wtOK = false; } return wtOK; }
@@ -3369,34 +3492,35 @@ async function renderDash(){
   const dueCo = new Set();
   customers.filter(c => isProspect(c) && !['暫不考慮','轉商機'].includes(c.prospect_stage) && c.next_contact_date && c.next_contact_date <= today())
     .forEach(c => { dueCo.add(c.id); const ppl = contacts.filter(k => k.customer_id === c.id && k.relation_status === '主動經營' && k.next_contact_date && k.next_contact_date <= today());
-      todo.push({ tag:'公司', text:c.name + (ppl.length ? `（含 ${ppl.map(k => k.name).join('、')}）` : ''), due:c.next_contact_date, go:() => openProspect(c.id) }); });
+      todo.push({ tag:'公司', ref:c, text:c.name + (ppl.length ? `（含 ${ppl.map(k => k.name).join('、')}）` : ''), due:c.next_contact_date, go:() => openProspect(c.id) }); });
   people().filter(k => k.relation_status === '主動經營' && k.next_contact_date && k.next_contact_date <= today() && !dueCo.has(k.customer_id))
-    .forEach(k => todo.push({ tag:'人脈', text:k.name + (personCompany(k) ? '・' + personCompany(k) : '') + (k.next_action ? '：' + k.next_action : ''), due:k.next_contact_date, go:() => openPerson(k.id) }));
+    .forEach(k => todo.push({ tag:'人脈', ref:k, text:k.name + (personCompany(k) ? '・' + personCompany(k) : '') + (k.next_action ? '：' + k.next_action : ''), due:k.next_contact_date, go:() => openPerson(k.id) }));
   openDeals.filter(d => d.next_follow_up && d.next_follow_up <= today())
-    .forEach(d => todo.push({ tag:'商機', text:d.title + (d.next_step ? '：' + d.next_step : ''), due:d.next_follow_up, go:() => openDeal(d.id) }));
+    .forEach(d => todo.push({ tag:'商機', ref:d, text:d.title + (d.next_step ? '：' + d.next_step : ''), due:d.next_follow_up, go:() => openDeal(d.id) }));
   tasks.filter(t => liveIds.has(t.project_id) && !['完成','不需要'].includes(t.status) && t.due_date && t.due_date <= soon).forEach(t => {
     const p = projs.find(x => x.id === t.project_id);
-    todo.push({ tag:'專案', text:`${p?.name || ''}：${t.title}（${t.owner}）`, due:t.due_date, go:() => openProject(t.project_id) });
+    todo.push({ tag:'專案', ref:{ ...t, _proj:p }, text:`${p?.name || ''}：${t.title}（${t.owner}）`, due:t.due_date, go:() => openProject(t.project_id) });
   });
   await loadTasks(); await aiApprReady();
   const taskIns = new Set(wtRows.map(t => t.insight_id).filter(Boolean));
   wtRows.filter(t => ['待辦','進行中'].includes(t.status) && t.due_date && t.due_date <= today())
-    .forEach(t => todo.push({ tag:'任務', text: t.title + (tkLinks(t).length ? `（${tkLinks(t).join('・')}）` : ''), due: t.due_date, go: () => openTask(t, null, () => renderDash()) }));
+    .forEach(t => todo.push({ tag:'任務', ref:t, text: t.title + (tkLinks(t).length ? `（${tkLinks(t).join('・')}）` : ''), due: t.due_date, go: () => openTask(t, null, () => renderDash()) }));
   if ($('wtCard')) renderWtCard();
   try {
     (await run(sb.from('ai_insights').select('*'))).filter(r => !r.archived && aiApproved(r) && !taskIns.has(r.id) && ['待執行','進行中'].includes(r.status) && r.due_date && r.due_date <= today())
-      .forEach(r => todo.push({ tag:'AI', text:(custById(r.customer_id)?.name ? custById(r.customer_id).name + '：' : '') + (r.next_action || r.title), due:r.due_date, go:async () => { await switchView('ai'); openAIInsight(r.id); } }));
+      .forEach(r => todo.push({ tag:'AI', ref:r, text:(custById(r.customer_id)?.name ? custById(r.customer_id).name + '：' : '') + (r.next_action || r.title), due:r.due_date, go:async () => { await switchView('ai'); openAIInsight(r.id); } }));
   } catch {}
   const fu = await loadFollowUps(qm); renderFUCard(fu);
-  (fu.due || []).forEach(it => todo.push({ tag:'跟進', text:`${FU_KIND[it.kind]}：${it.title}（${it.label}）`, due:it.due, go:() => openFU(it) }));
+  (fu.due || []).forEach(it => todo.push({ tag:'跟進', ref:it, text:`${FU_KIND[it.kind]}：${it.title}（${it.label}）`, due:it.due, go:() => openFU(it) }));
   todo.sort((a, b) => a.due.localeCompare(b.due));
   const dueTxt = d => { const n = daysFromToday(d); return n < 0 ? `<span class="overdue">過期 ${-n} 天</span>` : n === 0 ? '<span class="muted">今天</span>' : `<span class="muted">${n} 天後</span>`; };
   const planLine = plan && plan.total ? `<div class="item" data-plan><span><span class="tag">計畫</span>本週計畫：已完成 ${plan.done_count} / ${plan.total}</span><span class="muted">${Math.round(plan.done_count / plan.total * 100)}%</span></div>` : '';
   $('dTodo').innerHTML = `<h3>今天要做的事（${todo.length}）</h3>` + planLine +
-    (todo.length ? todo.slice(0, 20).map((t, i) => `<div class="item" data-i="${i}"><span><span class="tag">${t.tag}</span>${esc(t.text)}</span><span style="white-space:nowrap">${dueTxt(t.due)}</span></div>`).join('')
+    (todo.length ? todo.slice(0, 20).map((t, i) => `<div class="item" data-i="${i}" style="align-items:center"><span style="flex:1;min-width:0"><span class="tag">${t.tag}</span>${esc(t.text)}<div class="small">${dueTxt(t.due)}</div></span><button class="btn btn-sm btn-primary" data-done style="white-space:nowrap;margin-left:6px">✓ 完成</button></div>`).join('')
       + (todo.length > 20 ? `<div class="muted small">還有 ${todo.length - 20} 項</div>` : '')
      : '<div class="muted small">今天沒有到期的事 👍</div>');
-  $('dTodo').querySelectorAll('[data-i]').forEach(el => el.onclick = () => todo[el.dataset.i].go());
+  $('dTodo').querySelectorAll('[data-i]').forEach(el => el.onclick = e => { const t = todo[el.dataset.i]; if (e.target.closest('[data-done]')) openDone(t); else t.go(); });
+  renderMonthCal();
   $('dTodo').querySelector('[data-plan]')?.addEventListener('click', () => switchView('plan'));
 
   // 商機漏斗
