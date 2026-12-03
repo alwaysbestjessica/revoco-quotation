@@ -176,3 +176,21 @@ th{color:var(--mute);font-weight:600;font-size:13px}
 .md-box ul,.md-box ol{margin:0}
 .md hr{border:0;border-top:1px solid var(--line);margin:18px 0}
 .md table{margin:0 0 12px}.md a{color:light-dark(var(--deep),var(--sage))}
+
+/* v1.2：報告排版、複製話術、來源連結 */
+.md .md-tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:light-dark(#E3F0E6,#1F3626);color:var(--ok);margin:0 2px;vertical-align:1px}
+.md .copy-btn{display:inline-flex;align-items:center;gap:6px;margin:4px 0 2px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:light-dark(#fff,#1d231d);color:light-dark(var(--deep),var(--sage));font:inherit;font-size:13px;font-weight:600;cursor:pointer;min-height:36px}
+.md .copy-btn:active{transform:scale(.97)}
+.md .md-box{margin:12px 0}
+.md .md-box > :first-child{margin-top:0}.md .md-box > :last-child{margin-bottom:0}
+.md li{margin:4px 0}
+.src-link{display:inline-flex;align-items:center;gap:4px;font-weight:600;color:light-dark(var(--deep),var(--sage));text-decoration:none;padding:6px 12px;border-radius:999px;background:var(--soft);min-height:34px}
+.src-note{font-size:12px;color:var(--mute);margin-top:4px}
+.src-chip{color:light-dark(var(--deep),var(--sage));font-weight:600}
+#conn td .small{font-size:12px;color:var(--mute)}
+.md li.chk{list-style:none;margin-inline-start:-1.15em}
+.conn-list{margin:10px 0}
+.conn-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.conn-row b{font-size:15px}.conn-row .small{font-size:12px;color:var(--mute);margin-top:2px}
+.conn-row code{font-size:11.5px}
+.conn-row .pill{flex-shrink:0}

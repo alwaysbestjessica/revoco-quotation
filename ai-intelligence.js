@@ -181,28 +181,249 @@ const pill = s => `<span class="pill ${STATUS[s][1]}"><i></i>${STATUS[s][0]}</sp
 const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2600); };
 const meter = (c, t) => `<div class="meter ${c < 60 ? 'low' : ''}" title="資料完整程度 ${t || c + '%'}"><i style="width:${c}%"></i></div>`;
 /* 報告內文：ChatGPT 的 Markdown 與它自己的版面標籤（<box> <list> <list-item> <caption>）轉成乾淨的排版；一律先跳脫，再加安全的標記 */
-const plain = t => String(t ?? '').replace(/<\/?(box|list|list-item|caption|cite|span|div)[^>]*>/gi, ' ').replace(/\*\*|__|`|^#+\s*/gm, '').replace(/\s+/g, ' ').trim();
+/* ---------- ChatGPT 版面語言（GenUI/DIL）→ 乾淨的 Markdown：保留文字與資料，丟掉版面程式碼 ---------- */
+const DIL_CACHE = new Map();
+function dilToMd(src){
+  src = String(src ?? '').replace(/\r/g, '').replace(/\uE200[^\uE200\uE201]*\uE201/g, '').replace(/[\uE000-\uF8FF]/g, '');
+  if (!/<[A-Za-z/]|\{[#@:/]|genui\{|::[a-z-]+\{|\(\{turn/.test(src)) return src;
+  if (DIL_CACHE.has(src)) return DIL_CACHE.get(src);
+  const balanced = (s, i) => { /* s[i]==='{' → 回傳對應 '}' 的位置，略過字串 */
+    let d = 0;
+    for (let k = i; k < s.length; k++) {
+      const c = s[k];
+      if (c === '"' || c === "'" || c === '`') { const q = c; k++; while (k < s.length && s[k] !== q) { if (s[k] === '\\') k++; k++; } continue; }
+      if (c === '{') d++; else if (c === '}') { d--; if (!d) return k; }
+    }
+    return s.length - 1;
+  };
+  const cutBraced = (s, re) => { let m; while ((m = re.exec(s))) { const st = m.index, b = st + m[0].length - 1; s = s.slice(0, st) + s.slice(balanced(s, b) + 1); re.lastIndex = st; } return s; };
+  let s = src.replace(/\[([^\]]+)\]\(\{[^}]*\}\)/g, '$1').replace(/\(\{turn[^}]*\}\)/g, '');
+  s = cutBraced(s, /genui\{/g); s = cutBraced(s, /::[a-z-]+\{/g);
+
+  /* 1. 解析成樹 */
+  const root = { tag:'#root', kids:[] }; const stack = [root]; let txt = '';
+  const top = () => stack[stack.length - 1];
+  const pushTxt = () => { if (txt) { top().kids.push({ t: txt }); txt = ''; } };
+  let i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (c === '<' && /[A-Za-z/]/.test(s[i + 1] || '') && (s[i + 1] !== '/' || /[A-Za-z]/.test(s[i + 2] || ''))) {
+      let k = i + 1, attrs = '';
+      while (k < s.length && s[k] !== '>') {
+        const ch = s[k];
+        if (ch === '"' || ch === "'" || ch === '`') { const q = ch, st = k; k++; while (k < s.length && s[k] !== q) { if (s[k] === '\\') k++; k++; } attrs += s.slice(st, k + 1); k++; continue; }
+        if (ch === '{') { const e = balanced(s, k); attrs += s.slice(k, e + 1); k = e + 1; continue; }
+        attrs += ch; k++;
+      }
+      pushTxt();
+      const close = attrs[0] === '/', self = /\/\s*$/.test(attrs);
+      const name = (attrs.match(/^\/?\s*([A-Za-z][\w-]*)/) || [, ''])[1].toLowerCase();
+      if (close) { const at = stack.map(n => n.tag).lastIndexOf(name); if (at > 0) stack.length = at; }
+      else { const n = { tag:name, attrs, kids:[] }; top().kids.push(n); if (!self) stack.push(n); }
+      i = k + 1; continue;
+    }
+    if (c === '{') {
+      const e = balanced(s, i), inner = s.slice(i + 1, e).trim();
+      let m;
+      if ((m = inner.match(/^#each\s+([\s\S]+?)\s+as\s+([\w$]+)\s*(?:,\s*([\w$]+))?$/))) { pushTxt(); const n = { tag:'#each', expr:m[1], as:m[2], idx:m[3], kids:[] }; top().kids.push(n); stack.push(n); }
+      else if (/^\/each$/.test(inner)) { pushTxt(); const at = stack.map(n => n.tag).lastIndexOf('#each'); if (at > 0) stack.length = at; }
+      else if ((m = inner.match(/^#if\s+([\s\S]*)$/))) { pushTxt(); const br = { cond:m[1], kids:[] }; const n = { tag:'#if', branches:[br], kids:br.kids }; top().kids.push(n); stack.push(n); }
+      else if ((m = inner.match(/^:else(?:\s+if\s+([\s\S]*))?$/))) { pushTxt(); const at = stack.map(n => n.tag).lastIndexOf('#if'); if (at > 0) { stack.length = at + 1; const n = top(); const br = { cond: m[1] ?? null, kids:[] }; n.branches.push(br); n.kids = br.kids; } }
+      else if (/^\/if$/.test(inner)) { pushTxt(); const at = stack.map(n => n.tag).lastIndexOf('#if'); if (at > 0) stack.length = at; }
+      else if ((m = inner.match(/^@body\s+([\s\S]*)$/))) { pushTxt(); top().kids.push({ tag:'#body', code:m[1] }); }
+      else if (/^[\w$.\[\]'"\s()!=<>+\-*/%&|?:,`]+$/.test(inner)) { pushTxt(); top().kids.push({ tag:'#expr', expr:inner }); }
+      else { txt += s.slice(i, e + 1); }
+      i = e + 1; continue;
+    }
+    txt += c; i++;
+  }
+  pushTxt();
+
+  /* 2. 小型 JS 字面值解析（陣列、物件、字串、數字），不執行任何程式 */
+  function lit(code){
+    let p = 0; const ws = () => { while (/\s/.test(code[p] || '')) p++; };
+    function val(){
+      ws(); const c = code[p];
+      if (c === '[') { p++; const a = []; ws(); while (code[p] !== ']' && p < code.length) { a.push(val()); ws(); if (code[p] === ',') p++; ws(); } p++; return a; }
+      if (c === '{') { p++; const o = {}; ws(); while (code[p] !== '}' && p < code.length) { let k; ws(); if (/["'`]/.test(code[p])) k = val(); else { const m = code.slice(p).match(/^[\w$]+/); k = m ? m[0] : ''; p += k.length; } ws(); if (code[p] === ':') { p++; o[k] = val(); } else o[k] = undefined; ws(); if (code[p] === ',') p++; ws(); } p++; return o; }
+      if (c === '"' || c === "'" || c === '`') { const q = c; p++; let r = ''; while (p < code.length && code[p] !== q) { if (code[p] === '\\') { p++; const e = code[p]; r += e === 'n' ? '\n' : e === 't' ? '\t' : e; } else r += code[p]; p++; } p++; return r; }
+      const m = code.slice(p).match(/^(-?\d+(?:\.\d+)?|true|false|null|undefined)/);
+      if (m) { p += m[0].length; return m[0] === 'true' ? true : m[0] === 'false' ? false : m[0] === 'null' || m[0] === 'undefined' ? null : Number(m[0]); }
+      throw new Error('not literal');
+    }
+    const v = val(); ws(); if (p < code.length && code.slice(p).trim()) throw new Error('trailing'); return v;
+  }
+  function path(expr, sc){
+    const m = String(expr).trim().match(/^([\w$]+)((?:\.[\w$]+|\[\d+\]|\[["'][^"']*["']\])*)$/);
+    if (!m || !(m[1] in sc)) return undefined;
+    let v = sc[m[1]];
+    for (const part of m[2].match(/\.[\w$]+|\[[^\]]+\]/g) || []) {
+      if (v == null) return undefined;
+      const key = part[0] === '.' ? part.slice(1) : part.slice(1, -1).replace(/^["']|["']$/g, '');
+      v = v[key];
+    }
+    return v;
+  }
+  function evalVal(expr, sc){ const e = String(expr).trim(); try { return lit(e); } catch { return path(e, sc); } }
+  const STATE = new Set();
+  function test(cond, sc){ /* 回傳 true/false；看不懂或取決於使用者點選時回傳 null */
+    if ([...STATE].some(v => new RegExp('(^|[^\\w$.])' + v + '\\b').test(cond))) return null;
+    const m = String(cond).trim().match(/^([\w$.\[\]]+)\s*(===|!==|==|!=|<=|>=|<|>)\s*(.+)$/);
+    if (!m) return null;
+    const a = path(m[1], sc), b = evalVal(m[3], sc);
+    if (a === undefined || b === undefined) return null;
+    switch (m[2]) { case '===': case '==': return a === b; case '!==': case '!=': return a !== b; case '<': return a < b; case '>': return a > b; case '<=': return a <= b; default: return a >= b; }
+  }
+
+  /* 3. 輸出成行 */
+  const SKIP = new Set(['asyncimage','icon','cite','memorycite','rect','path','image','img','circle','line','spacer-x']);
+  const INLINE = new Set(['text','badge','b','strong','i','em','span','entity','a']);
+  const strip = l => l.replace(/^>\s?/, '').replace(/^[-*]\s+/, '').trim();
+  const flatOK = (ls) => { const body = ls.filter(l => l && l !== ':::box' && l !== ':::'); return body.length > 0 && body.length <= 5 && body.every(l => l.length <= 60 && !/^(#|\||-{3}|[-*]\s|\d+[.)]\s|⟦COPY)/.test(l)); };
+  const flat = ls => ls.filter(l => l && l !== ':::box' && l !== ':::').map(strip).filter(x => x && !/^\/\d+$/.test(x)).join(' ｜ ').replace(/\s*｜\s*｜\s*/g, ' ｜ ').replace(/^｜\s*|\s*｜$/g, '').replace(/^☐ ｜ /, '☐ ').trim();
+  function inl(kids, sc, cx){ return lines(kids, sc, cx).filter(Boolean).map(strip).join(' ').trim(); }
+  const isInl = k => k.t != null || k.tag === '#expr' || INLINE.has(k.tag);
+  function lines(kids, sc, cx){
+    const out = []; let open = false;
+    for (const k of kids) {
+      const ls = node(k, sc, cx);
+      if (isInl(k) && ls.length) {
+        if (open && out.length) { out[out.length - 1] += ls[0]; out.push(...ls.slice(1)); } else out.push(...ls);
+        open = true;
+      } else { out.push(...ls); open = false; }
+    }
+    return out.map(l => l.trim());
+  }
+  function node(n, sc, cx){
+    if (n.t != null) return n.t.split('\n');
+    const tag = n.tag;
+    if (tag === '#body') {
+      let m;
+      if ((m = n.code.match(/^\s*const\s+([\w$]+)\s*=\s*([\s\S]+?)\s*;?\s*$/))) { try { sc[m[1]] = lit(m[2]); } catch {} }
+      else if ((m = n.code.match(/^\s*const\s*\[\s*([\w$]+)\s*,[^\]]*\]\s*=\s*DIL\.useState\(([\s\S]*)\)\s*;?\s*$/))) { try { sc[m[1]] = lit(m[2]); } catch { sc[m[1]] = null; } STATE.add(m[1]); }
+      return [];
+    }
+    if (tag === '#expr') { const v = path(n.expr, sc); return v == null || typeof v === 'object' ? ['⟦X⟧'] : [String(v)]; }
+    if (tag === '#each') {
+      const arr = evalVal(n.expr, sc); if (!Array.isArray(arr)) return [];
+      const out = [''];
+      arr.forEach((it, j) => {
+        const s2 = Object.assign(Object.create(null), sc, { [n.as]: it }); if (n.idx) s2[n.idx] = j;
+        let ls = lines(n.kids, s2, { ...cx, inEach:true }).filter(l => l !== '---');
+        while (ls.length && !ls[0]) ls.shift(); while (ls.length && !ls[ls.length - 1]) ls.pop();
+        if (!ls.length) return;
+        if (ls.length === 1) out.push(/^([-*]\s|\d+[.)]\s)/.test(ls[0]) ? ls[0] : '- ' + strip(ls[0]));
+        else if (flatOK(ls)) { const f = flat(ls); if (f) out.push(/^[-*]\s/.test(f) ? f : '- ' + f); }
+        else out.push(...ls, '');
+      });
+      out.push(''); return out;
+    }
+    if (tag === '#if') {
+      const out = [];
+      const first = n.branches[0], t0 = test(first.cond, sc);
+      if (t0 !== null || n.branches.every(b => b.cond == null || test(b.cond, sc) !== null)) {
+        for (const b of n.branches) { if (b.cond == null || test(b.cond, sc)) { out.push(...lines(b.kids, sc, cx)); break; } }
+        return out;
+      }
+      /* 看不懂條件（例如互動選項）：每個分支都列出來，標上條件 */
+      if (n.branches.length === 1) return lines(first.kids, sc, cx);
+      for (const b of n.branches) {
+        const m = b.cond && b.cond.match(/===?\s*["']([^"']+)["']/);
+        const label = b.cond == null ? '其他選項' : m ? `選 ${m[1].toUpperCase()}` : '情況';
+        const ls = lines(b.kids, sc, cx).filter(Boolean);
+        if (ls.length) out.push('', `▸ ${label}：` + strip(ls[0]), ...ls.slice(1), '');
+      }
+      return out;
+    }
+    if (SKIP.has(tag)) return [];
+    if (tag === 'spacer') return ['⟦SP⟧'];
+    if (tag === 'divider' || tag === 'hr') return ['', '---', ''];
+    if (tag === 'br') return [''];
+    if (tag === 'entity') { const m = n.attrs.match(/value=(?:"([^"]*)"|'([^']*)'|\{["']([^"']*)["']\})/); return [m ? (m[1] ?? m[2] ?? m[3]) : inl(n.kids, sc, cx)]; }
+    if (tag === 'button') {
+      const m = n.attrs.match(/GenUI\.copy\(\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`$]*`)\s*\)/);
+      if (m) { try { return ['⟦COPY:' + encodeURIComponent(lit(m[1])) + '⟧']; } catch {} }
+      return [];
+    }
+    if (tag === 'badge') { const x = inl(n.kids, sc, cx); return x ? ['⟦' + x + '⟧'] : []; }
+    if (tag === 'caption') { const x = inl(n.kids, sc, cx); return x ? ['> ' + x] : []; }
+    if (tag === 'title' || /^h[1-6]$/.test(tag)) { const x = inl(n.kids, sc, cx); return x ? [/^\*\*.*\*\*$/.test(x) ? x : `**${x}**`] : []; }
+    if (tag === 'checkbox') { const x = inl(n.kids, sc, cx); return [x ? '- ☐ ' + x : '☐']; }
+    if (tag === 'radio') { const x = inl(n.kids, sc, cx); return x ? ['- ' + x] : []; }
+    if (tag === 'list-item' || tag === 'li') { const ls = lines(n.kids, sc, cx).filter(l => l && l !== '---'); return ls.length ? ['- ' + ls.map(strip).join('｜')] : []; }
+    if (INLINE.has(tag)) return [lines(n.kids, sc, cx).filter(Boolean).join(' ')];
+    if (tag === 'row') {
+      const groups = []; let g = null;
+      for (const k of n.kids) {
+        if (k.tag === 'spacer') { groups.push({ sp:true }); g = null; continue; }
+        if (isInl(k)) { if (!g) { g = { inl:true, kids:[] }; groups.push(g); } g.kids.push(k); continue; }
+        g = null; groups.push({ inl:false, kids:[k] });
+      }
+      const outs = groups.map(x => x.sp ? x : { inl:x.inl, ls: lines(x.kids, sc, cx).filter(l => l && l !== '---' && l !== ':::box' && l !== ':::') });
+      const all = outs.filter(x => !x.sp).flatMap(x => x.ls);
+      const bad = outs.some(x => !x.sp && x.ls.length > 3) || !flatOK(all);
+      if (bad) return ['', ...outs.filter(x => !x.sp).flatMap(x => ['', ...x.ls, '']), ''];
+      let f = '', prevInl = null, sep = false;
+      for (const x of outs) {
+        if (x.sp) { sep = true; continue; }
+        if (!x.ls.length || x.ls.some(l => l.includes('⟦X⟧'))) continue;
+        const piece = x.ls.map(strip).filter(Boolean).join(x.inl ? ' ' : ' ｜ ');
+        if (!piece) continue;
+        f += f ? (sep || !(prevInl && x.inl) ? ' ｜ ' : ' ') + piece : piece;
+        prevInl = x.inl; sep = false;
+      }
+      if (/^☐( ｜ )?/.test(f)) f = '- ☐ ' + f.replace(/^☐( ｜ )?/, '');
+      else if (f.length > 50 && !outs.some(x => x.sp)) return ['', ...all.filter(l => !l.includes('⟦X⟧')), ''];
+      return f ? ['', f, ''] : [];
+    }
+    if (tag === 'grid') return ['', ...lines(n.kids, sc, cx), ''];
+    if (tag === 'grid-item') { const ls = lines(n.kids, sc, cx).filter(l => l && l !== '---'); return flatOK(ls) ? ['- ' + flat(ls)] : ['', ...ls, '']; }
+    const ls = lines(n.kids, sc, cx).filter(l => l !== '⟦SP⟧');
+    if (tag === 'card' || (tag === 'box' && /\bborder\b/.test(n.attrs))) {
+      if (cx.inEach) return ls;
+      const body = ls.filter(Boolean); if (!body.length) return [];
+      return ['', ':::box', ...ls, ':::', ''];
+    }
+    if (tag === 'svg' || tag === 'list' || tag === 'ul' || tag === 'ol' || tag === 'radio-group' || tag === 'box' || tag === '#root') return ['', ...ls, ''];
+    return ls;
+  }
+  let out = lines(root.kids, Object.create(null), {});
+  /* 收尾：去掉多餘空行、重複分隔線、空盒子 */
+  const res = [];
+  out = out.map(l => l.includes('⟦X⟧') ? l.replace(/(\*\*)?⟦X⟧(\/\d+)?(\*\*)?/g, '').trim() : l).filter(l => !/^(\*\*)?\/\d+(\*\*)?$/.test(l));
+  for (const l of out) {
+    if (l === '⟦SP⟧') continue;
+    if (!l && !res[res.length - 1]) continue;
+    if (l === '---') { let j = res.length - 1; while (j >= 0 && !res[j]) j--; if (j < 0 || res[j] === '---' || res[j] === ':::box') continue; }
+    if (l === ':::') { let j = res.length - 1; while (j >= 0 && !res[j]) j--; if (res[j] === '---') { res.length = j; } if (res[j] === ':::box') { res.length = j; continue; } }
+    res.push(l);
+  }
+  const md = res.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  if (DIL_CACHE.size > 50) DIL_CACHE.clear();
+  DIL_CACHE.set(src, md);
+  return md;
+}
+const plain = t => dilToMd(t).replace(/⟦COPY:[^⟧]*⟧/g, '').replace(/⟦([^⟧]*)⟧/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/^\s*(#+|>|[-*]|\d+[.)]|:::(box)?|\|)\s*/gm, '').replace(/\*\*|__|`|\|/g, ' ').replace(/\s+/g, ' ').trim();
 function inlineMd(t){
   let h = esc(t);
   h = h.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, '$1<i>$2</i>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  h = h.replace(/⟦([^⟧:]{1,40})⟧/g, '<span class="md-tag">$1</span>');
   h = h.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (m, a, u) => `<a href="${u}" target="_blank" rel="noopener">${a}</a>`);
   h = h.replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (m, sp, u) => `${sp}<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
   return h;
 }
 function renderMd(src){
-  let t = String(src ?? '').replace(/\r/g, '');
-  t = t.replace(/<list-item>([\s\S]*?)<\/list-item>/gi, (m, x) => '\n- ' + x.replace(/<caption>([\s\S]*?)<\/caption>/gi, '｜$1').replace(/\s*\n\s*/g, ' ').trim());
-  t = t.replace(/<caption>([\s\S]*?)<\/caption>/gi, (m, x) => '\n> ' + x.trim() + '\n');
-  t = t.replace(/<box[^>]*>/gi, '\n:::box\n').replace(/<\/box>/gi, '\n:::\n').replace(/<\/?list[^>]*>/gi, '\n').replace(/<\/?(cite|span|div)[^>]*>/gi, '');
+  const t = dilToMd(src);
   const out = []; let list = null, para = [], table = null;
   const flushP = () => { if (para.length) { out.push(`<p>${para.map(inlineMd).join('<br>')}</p>`); para = []; } };
-  const flushL = () => { if (list) { out.push(`<${list.t}>${list.items.map(i => `<li>${inlineMd(i)}</li>`).join('')}</${list.t}>`); list = null; } };
+  const flushL = () => { if (list) { out.push(`<${list.t}>${list.items.map(i => /^☐\s/.test(i) ? `<li class="chk">${inlineMd(i)}</li>` : `<li>${inlineMd(i)}</li>`).join('')}</${list.t}>`); list = null; } };
   const flushT = () => { if (table) { const rows = table.filter(r => !/^\s*\|?\s*:?-{2,}/.test(r)).map(r => r.replace(/^\s*\||\|\s*$/g, '').split('|').map(c => c.trim()));
     out.push(`<div class="scroll"><table>${rows.map((r, i) => `<tr>${r.map(c => i ? `<td>${inlineMd(c)}</td>` : `<th>${inlineMd(c)}</th>`).join('')}</tr>`).join('')}</table></div>`); table = null; } };
   const flush = () => { flushP(); flushL(); flushT(); };
   for (const raw of t.split('\n')) {
     const line = raw.trim();
     if (!line) { flushP(); flushT(); continue; }
+    if (line.startsWith('⟦COPY:') && line.endsWith('⟧')) { flush(); out.push(`<button type="button" class="copy-btn" data-copy="${esc(line.slice(6, -1))}">複製這段話</button>`); continue; }
     if (line === ':::box') { flush(); out.push('<div class="md-box">'); continue; }
     if (line === ':::') { flush(); out.push('</div>'); continue; }
     let m;
@@ -218,6 +439,8 @@ function renderMd(src){
   const opened = out.filter(x => x === '<div class="md-box">').length - out.filter(x => x === '</div>').length;
   return out.join('') + '</div>'.repeat(Math.max(0, opened));
 }
+const srcLabel = u => /chatgpt\.com\/(c|g|share)\//.test(u || '') ? '打開原始 GPT 對話' : /chatgpt\.com\/space\//.test(u || '') ? '打開 GPT 週頁' : '打開參考網頁';
+const srcLink = u => u ? `<a class="src-link" href="${esc(u)}" target="_blank" rel="noopener">${srcLabel(u)} ↗</a>` : '';
 const hl = (s, k) => { const e = esc(s); if (!k) return e; const re = new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'); return e.replace(re, m => `<mark>${m}</mark>`); };
 
 /* ---------- 頁面 ---------- */
@@ -279,7 +502,7 @@ function modCard(m){
 }
 function repRow(r){
   const m = MOD[r.module];
-  return `<a class="rep" href="#${r.id}"><div class="m">${m ? m.id + ' ' + m.name : '未分類（' + esc(r.rawCat || '') + '）'}・${md(r.week)} 週・${r.updated_at ? '更新 ' + dt(r.updated_at) : '建立 ' + dt(r.created_at)}${r.compText ? '・' + esc(r.compText) : ''}</div><b>${hl(plain(r.title), q)}</b><p>${hl(plain(r.summary), q)}</p>${meter(r.completeness, r.compText)}</a>`;
+  return `<a class="rep" href="#${r.id}"><div class="m">${m ? m.id + ' ' + m.name : '未分類（' + esc(r.rawCat || '') + '）'}・${md(r.week)} 週・${r.updated_at ? '更新 ' + dt(r.updated_at) : '建立 ' + dt(r.created_at)}${r.compText ? '・' + esc(r.compText) : ''}${r.source_url ? '・<span class="src-chip">有 GPT 來源</span>' : ''}</div><b>${hl(plain(r.title), q)}</b><p>${hl(plain(r.summary), q)}</p>${meter(r.completeness, r.compText)}</a>`;
 }
 function itemRow(i){
   const m = MOD[i.module], keys = Object.entries(i.details || {}).slice(0, 2).map(([k, v]) => `${k}：${typeof v === 'object' ? JSON.stringify(v) : v}`).join('・');
@@ -323,9 +546,9 @@ function reportView(id){
       <dl class="kv"><dt>所屬模組</dt><dd>${m.id} ${m.name}${r.rawCat ? `（${esc(r.rawCat)}）` : ''}</dd><dt>週次</dt><dd>第 ${isoWeekNo(r.week)} 週（${weekText(r.week)}）</dd><dt>分類</dt><dd>${esc(r.category)}</dd>
         ${r.company ? `<dt>企業</dt><dd>${esc(r.company)}</dd>` : ''}${r.report_date ? `<dt>報告日期</dt><dd>${esc(r.report_date)}</dd>` : ''}<dt>建立</dt><dd>${dt(r.created_at)}</dd><dt>更新</dt><dd>${r.updated_at ? dt(r.updated_at) : '<span style="color:var(--mute)">資料表沒有更新時間欄位</span>'}</dd>
         <dt>資料完整程度</dt><dd>${esc(r.compText || r.completeness + '%')}${meter(r.completeness, r.compText)}</dd>
-        ${r.source_url ? `<dt>來源</dt><dd><a href="${esc(r.source_url)}" target="_blank" rel="noopener">${esc(r.source_url)}</a></dd>` : ''}</dl>
-      <h3 style="margin:20px 0 8px;font-size:16px">原始報告內容</h3><div class="md">${renderMd(r.body)}</div>
-      <details style="margin-top:14px"><summary class="link" style="cursor:pointer">看未排版的原文</summary><div class="body-text" style="margin-top:8px;font-size:14px;color:var(--mute)">${esc(r.body)}</div></details></article>`;
+        <dt>來源</dt><dd>${r.source_url ? srcLink(r.source_url) + `<div class="src-note">需用你自己的 ChatGPT 帳號登入才看得到</div>` : '<span style="color:var(--mute)">這份報告沒有附來源</span>'}</dd></dl>
+      <h3 style="margin:20px 0 8px;font-size:16px">報告內容（已整理排版）</h3><div class="md">${renderMd(r.body)}</div>
+      <details style="margin-top:14px"><summary class="link" style="cursor:pointer">看 ChatGPT 原始格式</summary><div class="body-text" style="margin-top:8px;font-size:14px;color:var(--mute)">${esc(r.body)}</div></details></article>`;
 }
 function itemView(id){
   const i = DATA.item(id); if (!i) return notFound();
@@ -334,7 +557,7 @@ function itemView(id){
   return `<div class="crumb"><a href="#home">首頁</a><span>›</span><a href="#m${m.id}">${m.id} ${m.name}</a><span>›</span><span>明細</span></div>
     <article class="card"><h1 class="page-title" style="font-size:clamp(22px,3.2vw,28px)">${esc((i.company ? i.company + '：' : '') + i.title)}</h1>
     <dl class="kv"><dt>資料表</dt><dd>${esc(i.table)}</dd><dt>週次</dt><dd>第 ${isoWeekNo(i.week)} 週（${weekText(i.week)}）</dd>${i.status ? `<dt>狀態</dt><dd>${esc(i.status)}</dd>` : ''}${i.due ? `<dt>到期日</dt><dd>${esc(i.due)}</dd>` : ''}
-      ${i.result ? `<dt>結果</dt><dd>${esc(i.result)}</dd>` : ''}<dt>建立</dt><dd>${dt(i.created_at)}</dd>${i.source_url ? `<dt>來源</dt><dd><a href="${esc(i.source_url)}" target="_blank" rel="noopener">${esc(i.source_url)}</a></dd>` : ''}</dl>
+      ${i.result ? `<dt>結果</dt><dd>${esc(i.result)}</dd>` : ''}<dt>建立</dt><dd>${dt(i.created_at)}</dd>${i.source_url ? `<dt>來源</dt><dd>${srcLink(i.source_url)}</dd>` : ''}</dl>
     <h3 style="margin:20px 0 8px;font-size:16px">詳細內容</h3><dl class="kv">${Object.entries(i.details || {}).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${val(v)}</dd>`).join('') || '<dd>（沒有內容）</dd>'}</dl></article>`;
 }
 function searchView(){
@@ -352,8 +575,26 @@ function historyView(){
       return `<tr><td>第 ${isoWeekNo(w)} 週</td><td>${weekText(w)}</td><td>${pill(s.status)}</td><td>${r.length ? r.length + ' 份' : '尚無資料'}</td><td>${a.length ? `${d}/${a.length}` : '—'}</td><td><button class="link" data-week="${w}">${w === week ? '目前檢視' : '切換到這週'}</button></td></tr>`; }).join('')}
     </tbody></table></div></section>`;
 }
+function connTable(){
+  const all = DATA.reports();
+  const M2C = Object.fromEntries(Object.entries(CAT2MOD).map(([c, m]) => [m, c]));
+  const rows = [...MODULES].sort((a, b) => a.id.localeCompare(b.id)).map(m => {
+    const rs = all.filter(r => r.module === m.id), its = (DATA.items(null, m.id) || []);
+    const last = [...rs.map(r => r.created_at), ...its.map(i => i.created_at)].filter(Boolean).sort().at(-1);
+    const ok = rs.length + its.length > 0;
+    return `<div class="conn-row"><div><b>${m.id} ${m.name}</b><div class="small"><code>${M2C[m.id]}</code>・${ok ? `${rs.length} 份報告${its.length ? `・明細 ${its.length}` : ''}・${dt(last).slice(5)}` : '還沒有資料'}</div></div>${ok ? '<span class="pill st-ok"><i></i>已連線</span>' : '<span class="pill st-none"><i></i>尚未收到</span>'}</div>`;
+  }).join('');
+  const odd = [...new Set(all.filter(r => !r.module).map(r => r.rawCat || '（空白）'))];
+  const n = MODULES.filter(m => all.some(r => r.module === m.id) || (DATA.items(null, m.id) || []).length).length;
+  return `<section class="card doc" id="conn"><h2>模組連線檢查表</h2>
+    <p>${DATA.mode === 'live' ? `目前 11 個模組中，<b>${n} 個已收到 GPT 寫入的資料</b>。` : '目前顯示的是示範資料，切到「正式資料」才是真正的連線狀態。'}每個模組對應一個分類代碼，GPT 寫報告時 <code>category</code> 欄位填這個代碼，報告就會自動出現在那個模組。</p>
+    <div class="conn-list">${rows}</div>
+    ${odd.length ? `<p style="color:var(--wine)">有報告的分類代碼對不上任何模組：${odd.map(c => `<code>${esc(c)}</code>`).join('、')}。請請 GPT 改用上表的代碼。</p>` : ''}
+    <p class="small">「尚未收到資料」代表頁面這邊已經準備好，只差 GPT 用這個代碼寫入第一份報告，不是故障。</p></section>`;
+}
 function aboutView(){
-  return `<h1 class="page-title">原型說明與正式上線方案</h1><p class="lead">第一階段只交付這個獨立原型，不修改正式營運平台。</p>
+  return `<h1 class="page-title">說明與連線狀態</h1><p class="lead">先看 11 個模組有沒有收到 GPT 的資料，下面是這個戰情中心的架構說明。</p>
+  ${connTable()}
   <section class="card doc"><h2>預計新增的檔案</h2>
     <table><thead><tr><th>檔案</th><th>用途</th><th>狀態</th></tr></thead><tbody>
       <tr><td><code>ai-intelligence.html</code></td><td>戰情中心頁面（獨立網址）</td><td>新增</td></tr>
@@ -397,6 +638,7 @@ function route(){
   bind();
 }
 function bind(){
+  $('view').querySelectorAll('.copy-btn').forEach(b => b.onclick = async () => { const t = decodeURIComponent(b.dataset.copy); try { await navigator.clipboard.writeText(t); } catch { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch {} a.remove(); } b.textContent = '已複製 ✓'; setTimeout(() => b.textContent = '複製這段話', 1600); });
   $('view').querySelectorAll('[data-open]').forEach(b => b.onclick = () => { location.hash = b.dataset.open; });
   $('view').querySelectorAll('[data-week]').forEach(b => b.onclick = () => { week = b.dataset.week; saveWeek(); location.hash = 'home'; route(); scrollTo(0, 0); });
   $('view').querySelectorAll('[data-act]').forEach(c => c.onchange = () => { doneLocal[c.dataset.act] = c.checked; try { localStorage.setItem('intel_done', JSON.stringify(doneLocal)); } catch {} route(); toast(c.checked ? '已標記完成（只記在這台裝置）' : '已改回未完成'); });
