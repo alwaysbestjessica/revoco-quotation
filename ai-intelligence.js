@@ -180,6 +180,44 @@ const STATUS = { ok:['同步成功','st-ok'], part:['部分資料同步','st-par
 const pill = s => `<span class="pill ${STATUS[s][1]}"><i></i>${STATUS[s][0]}</span>`;
 const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2600); };
 const meter = (c, t) => `<div class="meter ${c < 60 ? 'low' : ''}" title="資料完整程度 ${t || c + '%'}"><i style="width:${c}%"></i></div>`;
+/* 報告內文：ChatGPT 的 Markdown 與它自己的版面標籤（<box> <list> <list-item> <caption>）轉成乾淨的排版；一律先跳脫，再加安全的標記 */
+const plain = t => String(t ?? '').replace(/<\/?(box|list|list-item|caption|cite|span|div)[^>]*>/gi, ' ').replace(/\*\*|__|`|^#+\s*/gm, '').replace(/\s+/g, ' ').trim();
+function inlineMd(t){
+  let h = esc(t);
+  h = h.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, '$1<i>$2</i>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  h = h.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (m, a, u) => `<a href="${u}" target="_blank" rel="noopener">${a}</a>`);
+  h = h.replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (m, sp, u) => `${sp}<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+  return h;
+}
+function renderMd(src){
+  let t = String(src ?? '').replace(/\r/g, '');
+  t = t.replace(/<list-item>([\s\S]*?)<\/list-item>/gi, (m, x) => '\n- ' + x.replace(/<caption>([\s\S]*?)<\/caption>/gi, '｜$1').replace(/\s*\n\s*/g, ' ').trim());
+  t = t.replace(/<caption>([\s\S]*?)<\/caption>/gi, (m, x) => '\n> ' + x.trim() + '\n');
+  t = t.replace(/<box[^>]*>/gi, '\n:::box\n').replace(/<\/box>/gi, '\n:::\n').replace(/<\/?list[^>]*>/gi, '\n').replace(/<\/?(cite|span|div)[^>]*>/gi, '');
+  const out = []; let list = null, para = [], table = null;
+  const flushP = () => { if (para.length) { out.push(`<p>${para.map(inlineMd).join('<br>')}</p>`); para = []; } };
+  const flushL = () => { if (list) { out.push(`<${list.t}>${list.items.map(i => `<li>${inlineMd(i)}</li>`).join('')}</${list.t}>`); list = null; } };
+  const flushT = () => { if (table) { const rows = table.filter(r => !/^\s*\|?\s*:?-{2,}/.test(r)).map(r => r.replace(/^\s*\||\|\s*$/g, '').split('|').map(c => c.trim()));
+    out.push(`<div class="scroll"><table>${rows.map((r, i) => `<tr>${r.map(c => i ? `<td>${inlineMd(c)}</td>` : `<th>${inlineMd(c)}</th>`).join('')}</tr>`).join('')}</table></div>`); table = null; } };
+  const flush = () => { flushP(); flushL(); flushT(); };
+  for (const raw of t.split('\n')) {
+    const line = raw.trim();
+    if (!line) { flushP(); flushT(); continue; }
+    if (line === ':::box') { flush(); out.push('<div class="md-box">'); continue; }
+    if (line === ':::') { flush(); out.push('</div>'); continue; }
+    let m;
+    if (/^\|.*\|$/.test(line)) { flushP(); flushL(); (table ||= []).push(line); continue; } else flushT();
+    if ((m = line.match(/^(#{1,6})\s+(.*)$/))) { flush(); out.push(`<h${m[1].length <= 2 ? 3 : 4}>${inlineMd(m[2])}</h${m[1].length <= 2 ? 3 : 4}>`); continue; }
+    if (/^(-{3,}|\*{3,})$/.test(line)) { flush(); out.push('<hr>'); continue; }
+    if ((m = line.match(/^>\s?(.*)$/))) { flush(); out.push(`<p class="md-cap">${inlineMd(m[1])}</p>`); continue; }
+    if ((m = line.match(/^[-*•]\s+(.*)$/))) { flushP(); if (!list || list.t !== 'ul') { flushL(); list = { t:'ul', items:[] }; } list.items.push(m[1]); continue; }
+    if ((m = line.match(/^\d+[.)、]\s*(.*)$/))) { flushP(); if (!list || list.t !== 'ol') { flushL(); list = { t:'ol', items:[] }; } list.items.push(m[1]); continue; }
+    flushL(); para.push(line);
+  }
+  flush();
+  const opened = out.filter(x => x === '<div class="md-box">').length - out.filter(x => x === '</div>').length;
+  return out.join('') + '</div>'.repeat(Math.max(0, opened));
+}
 const hl = (s, k) => { const e = esc(s); if (!k) return e; const re = new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'); return e.replace(re, m => `<mark>${m}</mark>`); };
 
 /* ---------- 頁面 ---------- */
@@ -241,7 +279,7 @@ function modCard(m){
 }
 function repRow(r){
   const m = MOD[r.module];
-  return `<a class="rep" href="#${r.id}"><div class="m">${m ? m.id + ' ' + m.name : '未分類（' + esc(r.rawCat || '') + '）'}・${md(r.week)} 週・${r.updated_at ? '更新 ' + dt(r.updated_at) : '建立 ' + dt(r.created_at)}${r.compText ? '・' + esc(r.compText) : ''}</div><b>${hl(r.title, q)}</b><p>${hl(r.summary, q)}</p>${meter(r.completeness, r.compText)}</a>`;
+  return `<a class="rep" href="#${r.id}"><div class="m">${m ? m.id + ' ' + m.name : '未分類（' + esc(r.rawCat || '') + '）'}・${md(r.week)} 週・${r.updated_at ? '更新 ' + dt(r.updated_at) : '建立 ' + dt(r.created_at)}${r.compText ? '・' + esc(r.compText) : ''}</div><b>${hl(plain(r.title), q)}</b><p>${hl(plain(r.summary), q)}</p>${meter(r.completeness, r.compText)}</a>`;
 }
 function itemRow(i){
   const m = MOD[i.module], keys = Object.entries(i.details || {}).slice(0, 2).map(([k, v]) => `${k}：${typeof v === 'object' ? JSON.stringify(v) : v}`).join('・');
@@ -280,13 +318,14 @@ function reportView(id){
   const r = DATA.report(id); if (!r) return notFound();
   const m = MOD[r.module] || { id:'', name:'未分類' };
   return `<div class="crumb"><a href="#home">首頁</a><span>›</span><a href="#m${m.id}">${m.id} ${m.name}</a><span>›</span><span>原始報告</span></div>
-    <article class="card"><h1 class="page-title" style="font-size:clamp(22px,3.2vw,28px)">${esc(r.title)}</h1>
-      <p class="lead" style="margin-bottom:8px">${esc(r.summary)}</p>
+    <article class="card"><h1 class="page-title" style="font-size:clamp(22px,3.2vw,28px)">${esc(plain(r.title))}</h1>
+      <p class="lead" style="margin-bottom:8px">${esc(plain(r.summary))}</p>
       <dl class="kv"><dt>所屬模組</dt><dd>${m.id} ${m.name}${r.rawCat ? `（${esc(r.rawCat)}）` : ''}</dd><dt>週次</dt><dd>第 ${isoWeekNo(r.week)} 週（${weekText(r.week)}）</dd><dt>分類</dt><dd>${esc(r.category)}</dd>
         ${r.company ? `<dt>企業</dt><dd>${esc(r.company)}</dd>` : ''}${r.report_date ? `<dt>報告日期</dt><dd>${esc(r.report_date)}</dd>` : ''}<dt>建立</dt><dd>${dt(r.created_at)}</dd><dt>更新</dt><dd>${r.updated_at ? dt(r.updated_at) : '<span style="color:var(--mute)">資料表沒有更新時間欄位</span>'}</dd>
         <dt>資料完整程度</dt><dd>${esc(r.compText || r.completeness + '%')}${meter(r.completeness, r.compText)}</dd>
         ${r.source_url ? `<dt>來源</dt><dd><a href="${esc(r.source_url)}" target="_blank" rel="noopener">${esc(r.source_url)}</a></dd>` : ''}</dl>
-      <h3 style="margin:20px 0 8px;font-size:16px">原始報告內容</h3><div class="body-text">${esc(r.body)}</div></article>`;
+      <h3 style="margin:20px 0 8px;font-size:16px">原始報告內容</h3><div class="md">${renderMd(r.body)}</div>
+      <details style="margin-top:14px"><summary class="link" style="cursor:pointer">看未排版的原文</summary><div class="body-text" style="margin-top:8px;font-size:14px;color:var(--mute)">${esc(r.body)}</div></details></article>`;
 }
 function itemView(id){
   const i = DATA.item(id); if (!i) return notFound();
@@ -386,7 +425,8 @@ function openWeekSheet(){
 $('wkLabel').onclick = openWeekSheet;
 $('weekSheet').addEventListener('click', e => { if (e.target.id === 'weekSheet' || e.target.closest('[data-close]')) $('weekSheet').classList.add('hidden'); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('weekSheet').classList.add('hidden'); });
-addEventListener('hashchange', () => { route(); scrollTo(0, 0); });
+let booted = false;
+addEventListener('hashchange', () => { if (!booted) return; route(); scrollTo(0, 0); });
 new MutationObserver(() => { for (const c of document.querySelectorAll('.stack td:not([data-l])')) { let i = 0, p = c; while ((p = p.previousElementSibling)) i += p.colSpan; c.dataset.l = c.closest('table').rows[0].cells[i]?.textContent || ''; } }).observe(document.body, { childList:true, subtree:true });
 /* ---------- 啟動：正式資料（登入後唯讀）或示範資料 ---------- */
 const canLive = /github\.io$|^localhost$|^127\./.test(location.hostname);
@@ -422,7 +462,7 @@ async function boot(){
       if (live.errors().length) toast('部分資料讀不到：' + live.errors()[0]);
     } catch (e) { DATA = DemoSource(); DATA.items = () => []; DATA.item = () => null; toast('連不到正式資料庫，先顯示示範資料：' + e.message); }
   }
-  setBar(); route();
+  booted = true; setBar(); route();
 }
 function setBarLogin(){ const b = document.querySelector('.demo-bar'); b.style.background = 'var(--deep)'; b.textContent = '正式資料・請先登入'; }
 boot();
