@@ -13,7 +13,7 @@ const THIS_WEEK = monday(TODAY);
 const md = s => s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : '';
 const weekText = ws => `${md(ws)}–${md(addDays(ws, 6))}`;
 const isoWeekNo = ws => { const d = parse(addDays(ws, 3)); const y = new Date(d.getFullYear(), 0, 4); return 1 + Math.round(((d - y) / 864e5 - 3 + ((y.getDay() + 6) % 7)) / 7); };
-const dt = s => s ? s.replace('T', ' ').slice(0, 16) : '—';
+const dt = s => { if (!s) return '—'; const d = new Date(String(s).length <= 10 ? s + 'T00:00' : s); return isNaN(d) ? String(s).replace('T', ' ').slice(0, 16) : `${ymd(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 
 /* ---------- 十一大模組 ---------- */
 const I = {
