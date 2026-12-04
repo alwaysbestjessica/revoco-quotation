@@ -366,6 +366,7 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
 .pick input{width:18px;height:18px;min-height:0}
 .hist .stats .k{font-size:11px;color:var(--quiet);font-weight:600}.hist .stats .v{font-size:16px;font-weight:800}
 @media (max-width:560px){.hist .stats{grid-template-columns:repeat(2,1fr)}}
+.aiLinkTop{display:none}@media (min-width:900px){.aiLinkTop{display:inline-block}.aiLinkNav{display:none}}
 </style>
 </head>
 <body>
@@ -400,8 +401,9 @@ table.prev select{min-height:32px;padding:4px 6px;font-size:13px}
       <button class="tab" data-view="ledger" data-g="money">帳本</button>
       <button class="tab" data-view="ai" data-g="brain">AI 策略</button>
       <button class="tab" data-view="playbook" data-g="brain">Playbook</button>
-      <a href="ai-intelligence.html" title="開啟 AI 業務戰情中心（獨立頁面，唯讀）" style="white-space:nowrap;margin-left:10px;padding:8px 12px;border-radius:8px;font-weight:600;color:#344D3B;background:#E8EDE7;text-decoration:none;align-self:center">AI 戰情中心 ↗</a>
+      <a class="aiLinkNav" href="ai-intelligence.html" title="開啟 AI 業務戰情中心（獨立頁面，唯讀）" style="white-space:nowrap;margin-left:10px;padding:8px 12px;border-radius:8px;font-weight:600;color:#344D3B;background:#E8EDE7;text-decoration:none;align-self:center">AI 戰情中心 ↗</a>
     </nav>
+    <a class="aiLinkTop" href="ai-intelligence.html" title="開啟 AI 業務戰情中心（獨立頁面，唯讀）" style="white-space:nowrap;margin-right:6px;padding:6px 12px;flex-shrink:0;font-size:13px;border-radius:8px;font-weight:600;color:#344D3B;background:#E8EDE7;text-decoration:none;align-self:center">AI 戰情中心 ↗</a>
     <button class="btn btn-sm" id="backupBtn">備份</button>
     <button class="btn btn-sm" id="logoutBtn">登出</button>
   </header>
